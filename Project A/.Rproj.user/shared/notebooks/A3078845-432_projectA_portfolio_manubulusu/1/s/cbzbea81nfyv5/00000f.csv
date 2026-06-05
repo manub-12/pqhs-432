@@ -1,0 +1,1 @@
+"0","summary(modelY_lrm, conf.int=0.90) |> kable(digits=3)"

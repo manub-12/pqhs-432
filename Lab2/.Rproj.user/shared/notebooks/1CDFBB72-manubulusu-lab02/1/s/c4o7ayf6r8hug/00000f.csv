@@ -1,0 +1,3 @@
+"0","hbp3024_2 <- hbp3024 |>"
+"0","  filter(practice == ""Highland"") |>"
+"0","  mutate(depr_diag = factor(depr_diag))"

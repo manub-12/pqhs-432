@@ -1,0 +1,3 @@
+"0","Xy <- q9_si |>"
+"0","  select(female, race_eth_NH_White, race_eth_NH_Black, race_eth_NH_Other, height, bodyimage_Somewhat, bodyimage_VeryMuch, sh_ideas_Somewhat, sh_ideas_NotWell, grades, activity, n_support_Yes, wf_system_Yes, bullied) |>"
+"0","  data.frame()"

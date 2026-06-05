@@ -1,0 +1,2 @@
+"0","ohio24 <- ohio24 |>"
+"0","  mutate(pcp_rate_grp = categorize(1/pcp_rate, split=""quantile"", n_groups=4, labels=""range"")) "

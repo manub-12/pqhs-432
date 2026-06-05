@@ -1,0 +1,4 @@
+"0","dd <- datadist(nh_1500)"
+"0","options(datadist=""dd"")"
+"0",""
+"0","plot(spearman2(rbc ~ sex + race_eth + waist + pulse + smk100, data=nh_1500))"

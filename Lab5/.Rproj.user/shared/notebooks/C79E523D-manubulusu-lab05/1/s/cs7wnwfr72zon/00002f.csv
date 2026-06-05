@@ -1,0 +1,62 @@
+"0","# Building Table 1"
+"0","table1 <- CreateTableOne(data = hbp3024_1,"
+"0","                         vars = c(""age"", ""sex"", ""race"", ""insurance"", "
+"0","                                  ""tobacco"", ""bmi"", ""bmi_category"", ""sbp"", ""dbp""),"
+"0","                         factorVars = c(""sex"", ""race"", ""insurance"", ""tobacco"", ""bmi_category""),"
+"0","                         strata = c(""practice"")"
+"0","                         )"
+"0",""
+"0","# Obtaining summary of missing values"
+"0","missing <- miss_var_summary(hbp3024_1) |>"
+"0","  filter(n_miss > 0)"
+"0",""
+"0","# Concatenating and printing everything together"
+"0","table_output <- capture.output(print(table1,"
+"0","      nonnormal = c(""age"", ""bmi"", ""sbp"", ""dbp"")))"
+"0",""
+"0","missing_strings <- apply(missing, 1, function(row) paste(row, collapse = "" ""))"
+"0",""
+"0","cat(paste(c(""Table 1:\n"", table_output, ""\nMissing values:\n"", ""variable n_miss pct_miss"", missing_strings, ""\nReasons for quantitative variable displays:\n"", ""1) Non-normal distributions\n2) Presence of outliers""), collapse = ""\n""))"
+"1","Table 1:
+
+                    Stratified by practice
+                     Elm                     King                    p      test   
+  n                     432                     432                                
+  age (median [IQR])  69.00 [60.00, 78.00]    54.00 [47.00, 61.00]   <0.001 nonnorm
+  sex = M (%)           192 (44.4)              183 (42.4)            0.583        
+  race (%)                                                           <0.001        
+     AA_Black            36 ( 9.3)              183 (43.1)                         
+     Asian               12 ( 3.1)               17 ( 4.0)                         
+     Other               21 ( 5.4)               57 (13.4)                         
+     White              319 (82.2)              168 (39.5)                         
+  insurance (%)                                                      <0.001        
+     Commercial         176 (40.7)               82 (19.0)                         
+     Medicaid             0 ( 0.0)              181 (41.9)                         
+     Medicare           256 (59.3)              147 (34.0)                         
+     Uninsured            0 ( 0.0)               22 ( 5.1)                         
+  tobacco (%)                                                        <0.001        
+     Current             34 ( 7.9)              130 (30.1)                         
+     Former             182 (42.1)              131 (30.3)                         
+     Never              216 (50.0)              171 (39.6)                         
+  bmi (median [IQR])  30.07 [26.39, 35.43]    31.71 [27.62, 37.57]   <0.001 nonnorm
+  bmi_category (%)                                                    0.019        
+     Underweight          3 ( 0.7)                2 ( 0.5)                         
+     Healthy Weight      74 (17.1)               52 (12.1)                         
+     Overweight         136 (31.5)              113 (26.3)                         
+     Obesity            219 (50.7)              262 (61.1)                         
+  sbp (median [IQR]) 129.00 [120.00, 136.00] 134.00 [123.00, 145.00] <0.001 nonnorm
+  dbp (median [IQR])  72.00 [64.00, 80.00]    77.00 [68.00, 85.00]   <0.001 nonnorm
+
+Missing values:
+
+variable n_miss pct_miss
+race 51 5.90 
+bmi  3 0.347
+bmi_category  3 0.347
+height  2 0.231
+weight  1 0.116
+
+Reasons for quantitative variable displays:
+
+1) Non-normal distributions
+2) Presence of outliers"

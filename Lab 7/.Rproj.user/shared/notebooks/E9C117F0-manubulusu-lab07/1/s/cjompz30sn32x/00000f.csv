@@ -1,0 +1,2 @@
+"0","set.seed(2025); valA <- validate(mod3a_lrm, method = ""boot"", B = 300)"
+"0","set.seed(2025); valB <- validate(mod3b_lrm, method = ""boot"", B = 300)"

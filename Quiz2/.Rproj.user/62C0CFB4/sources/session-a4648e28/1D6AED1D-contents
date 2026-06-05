@@ -1,0 +1,432 @@
+---
+title: "Determinants of Substance Abuse and Long-Term Cardiovascular Health Outcomes"
+subtitle: "From the 2021-2023 NHANES"
+author: "Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: minty  ## change the theme if you prefer
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA)
+
+library(janitor) 
+
+library(arm)
+library(boot)
+library(broom)
+library(broom.mixed)
+library(car)
+library(caret)
+library(cutpointr)
+library(DescTools)
+library(distributions3)
+library(Epi)
+library(GGally)
+library(gmodels)
+library(ggridges)
+library(glue)
+library(gt)
+library(gtsummary)
+library(Hmisc)
+library(knitr)
+library(lmboot)
+library(lmtest)
+library(MASS)
+library(mice)
+library(MKinfer)
+library(mosaic)
+library(naniar)
+library(nhanesA)
+library(nnet)
+library(patchwork)
+library(pROC)
+library(pscl)
+library(rms)
+library(ROCR)
+library(rstanarm)
+library(rstatix)
+library(sandwich)
+library(simputation)
+library(survival)
+library(survminer)
+library(tableone)
+library(topmodels) 
+library(vcd)
+library(VGAM)
+library(visdat)
+library(tidymodels)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_bw())
+```
+
+# Background
+
+# Research Questions
+
+1) How effectively can we predict current smoking status using age, sex, alcohol consumption, BMI, and depression status, among a sample of noninstitutionalized civilian U.S. residents?
+
+2) How effectively does smoking status, along with age, sex, blood pressure, diabetes status, and cholesterol medication use, predict high-sensitivity C-reactive protein levels, within a sample of noninstitutionalized civilian U.S. residents?
+
+# Data Ingest and Management
+
+## Loading the Raw Data
+
+Outcomes: smoking status, c-reactive protein
+
+-SMQ_L - SMQ040
+-HSCRP_L - LBXHSCRP
+
+Predictors A1:
+
+-age - DEMO_L - RIDAGEYR
+-sex - DEMO_L - RIAGENDR
+-alc consumption - ALQ_L - ALQ121
+-BMI - BMX_L - BMXBMI
+-feeling depressed - DPQ_L - DPQ020
+
+Predictors A2:
+ 
+-smoking status
+-age
+-sex
+-sbp - BPXO_L - BPXOSY3 (3rd)
+-dbp - BPXO_L - BPXODI3
+-diabetes status - DIQ_L - DIQ010a
+-cholesterol medication - BPQ_L - BPQ101D
+
+```{r}
+demo <- nhanes('DEMO_L') |>
+  tibble()  
+
+alc <- nhanes('ALQ_L') |>
+  tibble()
+
+body <- nhanes('BMX_L') |>
+  tibble()
+
+mental <- nhanes('DPQ_L') |>
+  tibble()
+
+bp <- nhanes('BPXO_L') |>
+  tibble()
+
+diabetes <- nhanes('DIQ_L') |>
+  tibble()
+
+chol <- nhanes('BPQ_L') |>
+  tibble()
+
+smoke <- nhanes('SMQ_L') |>
+  tibble()
+
+crp <- nhanes('HSCRP_L') |>
+  tibble()
+```
+
+
+## Cleaning the Data
+
+Use or edit the subsections below that are helpful and drop the rest.
+
+### Selecting Variables We'll Use
+
+```{r}
+alc <- alc |>
+  dplyr::select(SEQN, ALQ121)
+
+body <- body |>
+  dplyr::select(SEQN, BMXBMI)
+
+bp <- bp |>
+  dplyr::select(SEQN, BPXOSY3, BPXODI3)
+
+chol <- chol |>
+  dplyr::select(SEQN, BPQ101D)
+
+crp <- crp |>
+  dplyr::select(SEQN, LBXHSCRP)
+
+demo <- demo |>
+  dplyr::select(SEQN, RIDAGEYR, RIAGENDR)
+
+diabetes <- diabetes |>
+  dplyr::select(SEQN, DIQ010)
+
+mental <- mental |>
+  dplyr::select(SEQN, DPQ020)
+
+smoke <- smoke |>
+  dplyr::select(SEQN, SMQ040)
+
+projB <- alc |>
+  inner_join(body, by="SEQN") |>
+  inner_join(bp, by="SEQN") |>
+  inner_join(chol, by="SEQN") |>
+  inner_join(crp, by="SEQN") |>
+  inner_join(demo, by="SEQN") |>
+  inner_join(diabetes, by="SEQN") |>
+  inner_join(mental, by="SEQN") |>
+  inner_join(smoke, by="SEQN")
+```
+
+### Changing Variable Names
+
+```{r}
+projB <- projB |>
+  rename(
+    seqn = SEQN,
+    alc_use = ALQ121,
+    bmi = BMXBMI,
+    sbp = BPXOSY3,
+    dbp = BPXODI3,
+    chol_med = BPQ101D,
+    hscrp = LBXHSCRP,
+    age = RIDAGEYR,
+    sex = RIAGENDR,
+    diabetic = DIQ010,
+    depr_status = DPQ020,
+    smoke_status = SMQ040
+  )
+```
+
+
+### Sampling the Data
+
+```{r}
+set.seed(432)
+
+studysample <-projB |>
+  filter(complete.cases(smoke_status, hscrp)) |>
+  slice_sample(n=2000)
+```
+
+### Converting Variable Types
+
+```{r}
+studysample <- studysample |>
+  replace_with_na(replace=list(alc_use=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(chol_med=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(diabetic=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(depr_status=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(smoke_status=c("Don't know", "Refused")))
+```
+
+
+```{r}
+studysample <- studysample |>
+  mutate(smoke_status = fct_relevel(smoke_status, "Not at all",
+                                    "Some days", "Every day"),
+         smoke_status = factor(smoke_status, ordered = TRUE))
+
+is.ordered(studysample$smoke_status)
+```
+### Working with Categorical Predictors
+
+```{r}
+studysample <- studysample |>
+  mutate(alc_use = fct_collapse(alc_use,
+                              "Very Frequent" = c("Every day",
+                                                  "Nearly every day"),
+                              "Frequent" = c("3 to 4 times a week",
+                                             "2 times a week"),
+                              "Infrequent" = c("Once a week",
+                                               "2 to 3 times a month",
+                                               "Once a month"),
+                              "Very Infrequent" = c("7 to 11 times in the last year",
+                                                    "3 to 6 times in the last year",
+                                                    "1 to 2 times in the last year"),
+                              "Never" = c("Never in the last year")),
+         alc_use = droplevels(alc_use),
+         chol_med = droplevels(chol_med),
+         sex = droplevels(sex),
+         diabetic = droplevels(diabetic),
+         depr_status = droplevels(depr_status),
+         smoke_status = droplevels(smoke_status))
+```
+
+
+### Arranging the Tibble
+
+## Print and Save The Final Tibble
+
+# Code Book and Description
+
+## Defining the Variables
+
+## Numerical Description
+
+# Analysis 1
+
+## Managing Data for Analysis 1
+
+## Outcome and Predictor Details
+
+```{r}
+ggplot(studysample, aes(x = smoke_status, fill = smoke_status)) + 
+    geom_bar(aes(y = (..count..)/sum(..count..)), col = "black") +
+    geom_text(aes(y = (..count..)/sum(..count..), 
+                  label = scales::percent((..count..) / 
+                                        sum(..count..))),
+              stat = "count", vjust = 1.5, 
+              color = "black", size = 5) +
+    scale_y_continuous(labels = scales::percent) +
+    scale_fill_brewer(palette = "GnBu") +
+    guides(fill = "none") + 
+    labs(title = "Distribution of Smoking Status Across Categories",
+         subtitle = "Outcome Distribution for Analysis 1",
+         x = "Smoking Status",
+         y = "Percentage")
+```
+
+
+## Regression Modeling
+
+```{r}
+studysample_i <- 
+  mice(studysample, m=1, seed=432432, print=FALSE) |>
+  complete() |>
+  tibble()
+```
+
+```{r}
+model1 <- polr(smoke_status ~ sex + age + alc_use + bmi + depr_status, data = studysample_i, Hess = TRUE)
+```
+
+```{r}
+d<-datadist(studysample)
+options(datadist="d")
+model1_lrm <- lrm(smoke_status ~ sex + age + alc_use + bmi + depr_status, data = studysample_i, x = T, y = T)
+```
+
+```{r}
+plot(summary(model1_lrm, conf.int=0.90))
+title(main="Model 1 Effect Summary", line=3)
+```
+
+```{r}
+addmargins(table(predict(model1), studysample_i$smoke_status))
+```
+```{r}
+temp.dat <- data.frame(subject = c("Clyde", "Bonnie"),
+                     age = c(69, 44),
+                     sex = c("Male", "Female"),
+                     bmi = c(33.5, 25),
+                     alc_use = c("Very Frequent", "Very Infrequent"),
+                     depr_status = c("Several days", "Nearly every day"))
+temp.dat
+```
+
+```{r}
+predict(model1, temp.dat, 
+        type = "p")
+```
+
+```{r}
+predict(model1, temp.dat)
+```
+
+```{r}
+set.seed(432); validate(model1_lrm)
+```
+
+```{r}
+initial <- 0.5 + (0.3149/2)
+corrected <- 0.5 + (0.3001/2)
+
+(initial - corrected)
+```
+
+```{r}
+tibble(R_square = c(0.0794),
+       C_statistic = c(0.65005)) |>
+  gt() |>
+  fmt_number(decimals=3) |>
+  tab_options(table.font.size=24) |>
+  tab_header(title="Model 1 - Validated Summary Statistics")
+```
+
+
+```{r}
+(model1_multinom <- multinom(smoke_status ~ sex + age + alc_use + bmi + depr_status, data = studysample_i))
+```
+```{r}
+logLik(model1)
+```
+
+Next, we ran a log of likelihood test using the function `logLik()` for the `genhealthmod_multinom()`
+
+```{r}
+logLik(model1_multinom)
+```
+
+The log of likelihood test produced similar values, however, the degrees of freedom between the two are very different.
+
+We then used the `AIC()` and `BIC()` function to obtain the AIC and BIC values of the POLR model and the multinomial model.
+
+```{r}
+LL_polr <- logLik(model1)
+LL_multinom <- logLik(model1_multinom)
+(G <- -2 * (LL_polr[1] - LL_multinom[1]))
+```
+
+```{r}
+pchisq(G, 42, lower.tail = FALSE)
+```
+
+```{r}
+AIC(model1, model1_multinom) |> gt()
+```
+
+```{r}
+BIC(model1, model1_multinom) |> gt()
+```
+
+## Further Details
+
+# Analysis 2
+
+## Managing Data for Analysis 2
+
+## Outcome and Predictor Details
+
+## Regression Modeling
+
+## Further Details
+
+# Conclusions and Discussion
+
+## Answering My Research Questions 
+
+# References and Acknowledgments
+
+## References
+
+1. Data Source description
+2. Others, as needed.
+
+## Acknowledgments
+
+Thank anyone you should thank.
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

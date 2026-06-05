@@ -1,0 +1,25 @@
+"0","data3a <- data3 |>"
+"0","  filter(complete.cases(educ, age))"
+"0",""
+"0","m10a <- polr(ecig_s ~ age + female + race_eth + educ + asthma, data = data3a, Hess = TRUE)"
+"0",""
+"0","m10b <- multinom(ecig_s ~ age + female + race_eth + educ + asthma, data = data3a)"
+"1","# weights: "
+"1"," "
+"1","33"
+"1"," ("
+"1",""
+"1","20"
+"1",""
+"1"," variable)
+"
+"1","initial  value 985.455223 
+"
+"1","iter  10 value 801.343228
+"
+"1","iter  20 value 793.486830
+"
+"1","final  value 793.167889 
+"
+"1","converged
+"

@@ -1,0 +1,378 @@
+---
+title: "432 Lab 4"
+author: "Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: lux
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor)
+library(naniar)
+library(rms)
+
+library(broom)
+library(patchwork)
+library(gt)
+library(gtExtras)
+library(haven)
+library(mosaic)
+library(kableExtra)
+library(car)
+library(caret)
+library(mice)
+library(glue)
+library(cutpointr)
+library(readxl)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_lucid()) 
+```
+
+## Loading the Data {.unnumbered}
+
+```{r}
+hbp3024 <- read_xlsx('hbp_3024.xlsx', col_names = TRUE, na = "NA")
+
+miss_var_summary(hbp3024)
+```
+
+The table above confirms that 8 of the variables in the data set have missing values.
+
+# Question 1
+
+I will start by including only the listed variables and the subjects in the named practices, as indicated by the instructions:
+
+```{r}
+data1 <- hbp3024 |>
+  select(record, practice, age, tobacco, hsgrad, income, depr_diag) |>
+  filter(practice %in% c("Center", "Elm", "Walnut")) |>
+  mutate(across(c("depr_diag","tobacco","practice"), as.factor)) |>
+  mutate(across(record, as.character))
+
+data1
+```
+
+The tibble displayed above confirms that:
+
+-`depr_diag`, `tobacco` and `practice` are factors
+
+-`age`, `hsgrad` and `income` are numeric
+
+-`record` is character
+
+Next, I will perform single imputation on my data set:
+
+```{r}
+# Imputation
+set.seed(2025)
+
+hbp_mice1 <- mice(data1, m=1)
+
+hbp_1 <- mice::complete(hbp_mice1)
+```
+
+```{r}
+# Checking missingness of imputed data
+n_case_miss(hbp_1)
+```
+
+As expected, `hbp_1` has no missing values.
+
+Finally, I will confirm the latter 2 conditions listed in the instructions for the `hbp_1` data set:
+
+```{r}
+# Depression diagnoses per practice
+hbp_1 |>
+  tabyl(depr_diag, practice) |>
+  gt() |> tab_options(table.font.size = 24) |> opt_stylize(style = 5, color = "blue")
+```
+
+Firstly, the table above confirms that the Elm, Center, and Walnut practices have 88, 121, and 156 respective depression diagnoses.
+
+```{r}
+# Mean/SD of income for subjects within the two diagnosis groups
+hbp_1 |>
+  group_by(depr_diag) |>
+  summarise(mean_income = mean(income), sd_income = sd(income)) |>
+  gt() |> tab_options(table.font.size = 24) |>
+  fmt_number(decimals = 3) |> opt_stylize(style = 5, color = "blue")
+```
+
+Secondly, the table above confirms that the mean and standard deviation of income is lower in the subjects with a depression diagnosis than in the subjects without.
+
+# Question 2
+
+I will start by fitting a logistic model, `fit1`, to predict `depr_diag` using `practice`, `age`, `tobacco` and `hsgrad`:
+
+```{r}
+# Fitting my logistic model
+dd <- datadist(hbp_1)
+options(datadist="dd")
+
+fit1 <- glm(depr_diag ~ practice + age + tobacco + hsgrad, data=hbp_1, family=binomial(link="logit"))
+
+# Fitting again with lrm()
+fit1_lrm <- lrm(depr_diag ~ practice + age + tobacco + hsgrad, data=hbp_1, x=TRUE, y=TRUE)
+```
+
+## Part A
+
+Next, I will display the ROC curve for `fit1`:
+
+```{r}
+plot(performance_roc(fit1)) +
+  labs(title = glue("Model fit1 ROC Curve \n C statistic = ",
+                  round_half_up(as.numeric(performance_roc(fit1)),3)))
+```
+
+The plot above displays that the C statistic for `fit1`, which is the area under its ROC curve, is 0.625. This means that the model does a fairly poor job of discriminating "Yes" from "No" with regards to a given subject's depression diagnosis, though it is still better than randomly guessing the outcome.
+
+## Part B
+
+Next, I will fit a new logistic model `fit2` which does not incorporate `hsgrad` as a predictor:
+
+```{r}
+# fit2 with glm()
+fit2 <- glm(depr_diag ~ practice + age + tobacco, data=hbp_1, family=binomial(link="logit"))
+
+# Fitting again with lrm()
+fit2_lrm <- lrm(depr_diag ~ practice + age + tobacco, data=hbp_1, x=TRUE, y=TRUE)
+```
+
+I will now compare the AIC and BIC values for `fit1` and `fit2`:
+
+```{r}
+fit1_perf <- model_performance(fit1)
+fit2_perf <- model_performance(fit2)
+
+# Summary table
+tibble(
+  Model = c("fit1", "fit2"),
+  AIC = c(fit1_perf["AIC"], fit2_perf["AIC"]),
+  BIC = c(fit1_perf["BIC"], fit2_perf["BIC"])
+) |>
+  gt() |>
+  tab_options(table.font.size = 24) |>
+  fmt_number(decimals = 3) |> opt_stylize(style = 5, color = "blue") 
+  
+```
+
+The table above shows that `fit2` has a lower AIC and BIC compared to `fit1`. This indicates that `fit2` has a better fit with less complexity than `fit1`, which suggests that `hsgrad` was not contributing significantly to predictive power.
+
+## Part C
+
+Based on Part B, I chose `fit2` as the better looking-model.
+
+Now, I will use a decision rule to predict a depression diagnosis if the predicted probability of such a diagnosis, according to the `fit2` model, exceeds the threshold of 0.4:
+
+```{r}
+fit2_aug <- augment(fit2, type.predict="response")
+
+confusionMatrix(
+  data = factor(fit2_aug$.fitted > 0.4),
+  reference = factor(fit2_aug$depr_diag == "Yes"),
+  positive = "TRUE"
+)
+```
+
+The output above shows that the sensitivity, specificity, and accuracy values of this decision rule for `fit2` are 0.164, 0.913, and 0.702, respectively.
+
+# Question 3
+
+I will start by creating the `hbp_q3` data set as specified:
+
+```{r}
+# Creating hbp_q3
+hbp_q3 <- hbp3024 |>
+  select(record, practice, dbp, age, ldl, tobacco, insurance, betab) |>
+  mutate(across(c("insurance","tobacco","practice", "betab"), as.factor)) |>
+    mutate(across(record, as.character))
+
+# Confirming variable types
+glimpse(hbp_q3)
+
+# Checking missingness
+miss_var_summary(hbp_q3) |> filter(n_miss > 0)
+```
+
+Next, I will create and partition the `hbp_q3_cc` data set:
+
+```{r}
+# Creating hbp_q3_cc
+hbp_q3_cc <- hbp_q3 |>
+  drop_na()
+
+# Checking data size and missingness
+dim(hbp_q3_cc)
+n_miss(hbp_q3_cc)
+
+# Partitioning into train and test sets
+hbp_train <- hbp_q3_cc |> 
+  filter(practice %in% c("Highland", "King", "Plympton", "Sycamore")) 
+
+hbp_test <- hbp_q3_cc |> 
+  filter(practice %in% c("Center", "Elm", "Walnut")) 
+
+# Sizes of partitioned sets
+dim(hbp_train); dim(hbp_test)
+```
+
+## Part A
+
+Now, with `hbp_train` I will determine if there is an appropriate transformation for the outcome `dbp` in the models I plan to fit:
+
+```{r}
+# fit3
+test_fit3 <- lm(dbp ~ age + ldl + tobacco + insurance + betab, data=hbp_train)
+
+boxCox(test_fit3)
+
+powerTransform(test_fit3)
+```
+
+The Box-Cox plot and estimated transformation parameter above suggest that a **square root** transformation for `dbp` would be appropriate for the model `fit3`, which will predict that outcome using `age`, `ldl`, `tobacco`, `insurance`, and `betab`.
+
+```{r}
+# fit4
+test_fit4 <- lm(dbp ~ age + ldl, data=hbp_train)
+
+boxCox(test_fit4)
+
+powerTransform(test_fit4)
+```
+
+For the model `fit4`, which will predict `dbp` using only `age` and `ldl`, the output above also suggests that a **square root** transformation will be appropriate for `dbp`.
+
+Thus, I will add the transformed outcome to my training and testing sets:
+
+```{r}
+hbp_train <- hbp_train |>
+  mutate(dbp_sq = sqrt(dbp))
+
+hbp_test <- hbp_test |>
+  mutate(dbp_sq = sqrt(dbp))
+```
+
+
+## Part B
+
+I will now fit models `fit3` and `fit4` as specified earlier using my transformed outcome:
+
+```{r}
+# Fitting the models
+fit3 <- ols(dbp_sq ~ age + ldl + tobacco + insurance + betab, data=hbp_train, x = TRUE, y = TRUE)
+
+fit4 <- ols(dbp_sq ~ age + ldl, data=hbp_train, x = TRUE, y = TRUE)
+
+# Fitting again with lm()
+fit3_lm <- lm(dbp_sq ~ age + ldl + tobacco + insurance + betab, data=hbp_train)
+
+fit4_lm <- lm(dbp_sq ~ age + ldl, data=hbp_train)
+```
+
+Next, I will compare the performance metrics for both models:
+
+```{r}
+compare_performance(fit3_lm, fit4_lm) 
+```
+
+Looking at the tables above, `fit3` has more favorable metrics across the board: lower AIC, lower BIC, higher adjusted R-squared (relative to 0), and lower sigma all point towards better training sample performance.
+
+## Part C
+
+I will now compare the performance of the two models with the test sample `hbp_test`, starting with the error summaries:
+
+```{r}
+# Error summaries
+test_3 <- augment(fit3_lm, newdata=hbp_test) |>
+  mutate(mod="fit3")
+test_4 <- augment(fit4_lm, newdata=hbp_test) |>
+  mutate(mod="fit4")
+
+test_res <- bind_rows(test_3, test_4) |>
+  relocate(mod, .fitted, dbp_sq, .resid, everything())
+
+test_summ <- test_res |> 
+  group_by(mod) |>
+  summarise(MAPE = mean(abs(.resid)),
+            maxAPE = max(abs(.resid)),
+            RMSPE = sqrt(mean(.resid^2)),
+            rsqr = cor(dbp_sq, .fitted)^2)
+
+test_summ |> gt() |> tab_options(table.font.size = 24) |>
+  fmt_number(decimals = 3) |> opt_stylize(style = 5, color = "blue")
+```
+
+Firstly, looking at the table above, `fit3` and `fit4` have identical MAPE and RMSPE. However, `fit4` has a lower maximum absolute prediction error, which is favorable for its test set performance.
+
+Now for the validated summaries:
+
+```{r}
+set.seed(20251)
+v3 <- validate(fit3, method="boot", B=300)
+
+set.seed(20252)
+v4 <- validate(fit4, method="boot", B=300)
+
+# Summary table
+tibble(Model=c("fit3", "fit4"),
+       R_Square = c(v3["R-square","index.corrected"], v4["R-square", "index.corrected"])) |>
+  gt() |> tab_options(table.font.size = 24) |>
+  fmt_number(decimals = 3) |> opt_stylize(style = 5, color = "blue")
+  
+
+```
+
+The table above shows that `fit3` has a higher validated R-squared, which is favorable for its test set performance. 
+
+## Part D
+
+Looking at the results for Parts B and C, model `fit3` seemed to have universally better training set performance, while for test set performance, `fit3` was superior in validated R-square while `fit4` was superior in maximum absolute prediction error. Based on this, I would select `fit3` as my winning model.
+
+I will now refit `fit3` using the `hbp_q3` data set and 20 multiple imputations:
+
+```{r}
+hbp_q3 <- hbp_q3 |>
+  mutate(dbp_sq = sqrt(dbp))
+
+fit3_imp_ests <-
+  mice(hbp_q3, m=20, seed = 20254323, print=FALSE) |>
+  with(lm(dbp_sq ~ age + ldl + tobacco + insurance + betab)) |>
+  pool()
+```
+
+Next, I will generate the model parameters with a 90% confidence interval:
+
+```{r}
+model_parameters(fit3_imp_ests, ci=0.90, digits=4)
+```
+
+According to the table of model parameters above, the point estimate for the effect of `ldl` is 0.0014 with a 90% confidence interval of [0.0009, 0.0019]. 
+
+I would interpret this as follows: across 20 imputations for `hbp_q3`, the model `fit3` predicts a 0.0014 increase in the square root of a subject's diastolic blood pressure for every 1-unit increase in their LDL cholesterol level, with all other variables constant.
+
+Additionally, the 90% confidence interval remaining over 0 indicates that there is a statistically detectable positive effect of `ldl` on the square root of `dbp`.
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

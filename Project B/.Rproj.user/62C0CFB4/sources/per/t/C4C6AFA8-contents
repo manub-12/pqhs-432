@@ -1,0 +1,1080 @@
+---
+title: "Investigating General Health and Chronic Conditions with NHANES"
+subtitle: "A statistical analysis"
+author: "Lydia Mitchell and Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: lux 
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(arm)
+library(boot)
+library(broom)
+library(broom.mixed)
+library(car)
+library(caret)
+library(countreg)
+library(cutpointr)
+library(DescTools)
+library(distributions3)
+library(Epi)
+library(GGally)
+library(gmodels)
+library(ggridges)
+library(glue)
+library(gt)
+library(gtsummary)
+library(Hmisc)
+library(janitor) 
+library(knitr)
+library(lmboot)
+library(lmtest)
+library(MASS)
+library(mice)
+library(MKinfer)
+library(mosaic)
+library(naniar)
+library(nhanesA)
+library(nnet)
+library(patchwork)
+library(pROC)
+library(pscl)
+library(rms)
+library(ROCR)
+library(rstanarm)
+library(rstatix)
+library(sandwich)
+library(simputation)
+library(survival)
+library(survminer)
+library(tableone)
+library(topmodels) 
+library(vcd)
+library(VGAM)
+library(visdat)
+library(tidymodels)
+library(tidyverse)
+
+theme_set(theme_bw()) 
+```
+
+# Background
+
+Our goal of the this study is to assess
+
+# Research Questions
+
+Our first research question is how do socio-demographic factors influence the perceived health status among individuals in the United States?
+
+Our second research question is how do lifestyle behaviors and health indicators contribute to the risk of chronic diseases?
+
+# The Data
+
+The selected data set for this project is the National Health and Nutrition Examination Survey or NHANES as most commonly known. NHANES is a publicly available data set from the CDC that
+
+# Data Ingest and Management
+
+## Loading the Raw Data
+
+To load our data in, we did so using the nhanesA() package which allowed us to access the NHANES datasets without downloading them to our machine. We specifically selected for the datasets containing the variables of interest for our study, as listed below.
+
+```{r}
+demo <- nhanes('P_DEMO') |> tibble()        
+#SEQN - Respondent sequence number
+#RIDSTATR - Interview/Examination status
+#RIAGENDR - Gender
+#RIDAGEYR - Age in years at screening
+#RIDRETH3 - Race/ethnicity
+#DMDEDUC2 - Education level (adults 20+)
+#DMDMARTZ - Marital status
+
+insurance <- nhanes('P_HIQ') |> tibble()
+#Questionnaire -> Insurance
+#HIQ011 - Are you insure_status?
+
+health <- nhanes('P_HUQ') |> tibble()
+#Questionnaire -> Hospital Utilization and Access to Care
+#HUQ010 - General health condition
+
+phys <- nhanes('P_PAQ') |> tibble()
+#Questionnaire - Physical Activity
+#PAQ650 - Vigorous recreational activities?
+
+alc <- nhanes('P_ALQ') |> tibble()
+#Questionnaire - Alcohol Use
+#ALQ310 - Avg # alcoholic drinks/day in past 12 mos
+
+fsec <- nhanes('P_FSQ') |> tibble()
+#Questionnaire - Food Security
+#FSDAD - Adult food security category
+
+diabetes <- nhanes('P_DIQ') |> tibble()
+#Questionnaire - Diabetes
+#DIQ010 - Doctor told you have diabetes
+
+bp <- nhanes('P_BPQ') |> tibble()
+#Questionnaire - BP and Cholesterol
+#BPQ020 - Ever told you had high bp
+#BPQ030 - Told you had high bp 2+ times
+              
+mcq <- nhanes('P_MCQ') |> tibble()
+#Questionnaire - Medical Conditions
+#MCQ010 - Ever been told you have asthma
+#MCQ160a - Doctor ever said you had arthritis 
+#MCQ160b - Ever told you had congestive heart failure
+#MCQ160c - Ever told you had coronary heart disease
+#MCQ160d - Ever told you had angina/pectoris
+#MCQ160e - Ever told you had heart attack
+#MCQ160f - Ever yold you had a stroke
+#MCQ160p - Ever told you had COPD/Emphysema/ChB
+#MCQ220 - Ever told you had cancer or malignancy
+
+bmi <- nhanes('P_BMX') |> tibble()
+#Examination - Body Measures
+#BMXBMI - Body Mass Index (kg/m^2)
+```
+
+## Cleaning the Data
+
+Next, we proceeded to wrangle the raw data into an working dataset for our study.
+
+### Selecting Variables We'll Use
+
+First, we only selected for the variables in each NHANES dataset that would be used in our study. 
+
+```{r}
+demo <- demo |>
+  dplyr::select(SEQN, RIDSTATR, RIAGENDR, RIDAGEYR, RIDRETH3, DMDEDUC2, DMDMARTZ)
+
+insurance <- insurance |>
+  dplyr::select(SEQN, HIQ011)
+
+health <- health |>
+  dplyr::select(SEQN, HUQ010)
+
+phys <- phys |>
+  dplyr::select(SEQN, PAQ650)
+
+alc <- alc |>
+  dplyr::select(SEQN, ALQ130)
+
+fsec <- fsec |>
+  dplyr::select(SEQN, FSDAD)
+
+diabetes <- diabetes |>
+  dplyr::select(SEQN, DIQ010)
+
+bp <- bp |>
+  dplyr::select(SEQN, BPQ020)
+
+bmi <- bmi |>
+  dplyr::select(SEQN, BMXBMI)
+
+mcq <- mcq |>
+  dplyr::select(SEQN, MCQ010, MCQ160A, MCQ160B, MCQ160C, MCQ160D, MCQ160E, MCQ160F, MCQ160P, MCQ220)
+```
+
+We then joined all of the separate datasets into a single tibble that would serve as the foundation for our study set.
+
+```{r}
+projB <- demo |>
+  inner_join(alc, by="SEQN") |>
+  inner_join(bmi, by="SEQN") |>
+  inner_join(bp, by="SEQN") |>
+  inner_join(diabetes, by="SEQN") |>
+  inner_join(fsec, by="SEQN") |> 
+  inner_join(health, by="SEQN") |>
+  inner_join(insurance, by="SEQN") |>
+  inner_join(mcq, by="SEQN") |>
+  inner_join(phys, by="SEQN") |> tibble() 
+```
+
+### Dealing with Missing Data
+
+Next, we decided to handle the missing data in our study set before moving forward. We first realized that several of our variables contained response categories or values that represented "Don't Know" or "Refused (to answer)" participant answers. We decided to replace these responses with NA values as we had been instructed to do so by Dr. Love in our past work.
+
+```{r}
+projB <- projB |>
+  replace_with_na(replace=list(DMDEDUC2=c("Don't Know", "Refused"))) |>
+  replace_with_na(replace=list(DMDMARTZ=c("Don't Know", "Refused"))) |>
+  replace_with_na(replace=list(HUQ010=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(DIQ010=c("Don't know"))) |>
+  replace_with_na(replace=list(BPQ020=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ010=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ160A=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ160P=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ220=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ160B=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ160C=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ160D=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ160E=c("Don't know"))) |>
+  replace_with_na(replace=list(MCQ160F=c("Don't know"))) |>
+  replace_with_na(replace=list(ALQ130=c(777, 999))) |>
+  replace_with_na(replace=list(HIQ011=c("Don't know", "Refused")))
+
+```
+
+Now, we could gain a clear picture of the extent of missingness in our data.
+
+```{r}
+miss_var_summary(projB) 
+```
+
+As shown above, several of our variables contained missing data, notably the `ALQ130` predictor, of which a large portion was missing (~35%). To ensure that our data was consistent and suitable for further analysis, we proceeded to reconcile the missing cases for each variable based on their role in our study and the extent of missingness.
+
+First, we dropped all incomplete cases for our outcome variables. This included perceived health status, `HUQ010`, and the variables that were selected to determine our binary chronic condition outcome (which had not been yet created at this point). 
+
+```{r}
+projB <- projB |>
+  drop_na(DIQ010,
+          BPQ020,
+          MCQ010,
+          MCQ160A,
+          MCQ160B,
+          MCQ160C,
+          MCQ160D,
+          MCQ160E,
+          MCQ160F,
+          MCQ160P,
+          MCQ220,
+          HUQ010)
+```
+
+Next, we decided to drop all incomplete cases for our predictor variables that had less than 10% of their data missing. We did so with the assumption that the missing data was missing at random, and was small enough of an amount there would still be enough data remaining for analysis.
+
+```{r}
+projB <- projB |>
+  drop_na(RIAGENDR,
+          RIDAGEYR,
+          RIDRETH3,
+          DMDEDUC2,
+          DMDMARTZ,
+          HIQ011,
+          PAQ650,
+          FSDAD,
+          BMXBMI)
+```
+
+Finally, for the `ALQ130` variable, since ~35% was missing, we decided to handle it using single imputation. Since every other variable had complete data, and the `ALQ130` variable only applied to our Bayesian logistic model (see 'Analysis 2'), we decided to handle the imputation later during the analysis via a method that was shown to us by Dr. Love during class.
+
+```{r}
+miss_var_summary(projB) 
+```
+
+A final check for missingness in our study set showed that all variables had complete data except for `ALQ130`, as we had expected.
+
+### Changing Variable Names
+
+Next, we changed the variable names in our study so that the predictors and outcomes could be identified more easily by name going forward. 
+
+```{r}
+projB <- projB |>
+  clean_names() |>
+  rename(seqn = seqn,
+         status = ridstatr,
+         sex = riagendr,
+         age = ridageyr,
+         race_eth = ridreth3,
+         education_level = dmdeduc2,
+         marital_status = dmdmartz,
+         avg_daily_drink = alq130,
+         bmi = bmxbmi,
+         high_bp = bpq020,
+         diabetes = diq010,
+         adult_foodsecure = fsdad,
+         gen_hc = huq010,
+         insure_status = hiq011,
+         asthma = mcq010,
+         arthritis = mcq160a,
+         chf = mcq160b,
+         chd = mcq160c,
+         angina = mcq160d,
+         heart_attack = mcq160e,
+         stroke = mcq160f,
+         copd = mcq160p,
+         cancer = mcq220,
+         vig_rec_activity = paq650)
+```
+
+### Sampling the Data
+
+We were now ready to sample our data for analysis, as no more observations needed to be removed or altered. We proceeded to use the set.seed() function for reproducibility and took a random sample of 2,000 observations.
+
+```{r}
+set.seed(432)
+
+```
+
+### Converting Variable Types
+
+Now that we had our study sample, we needed to alter some of the variables to match the specifications of our analyses. 
+
+#### Creating the `chronic` Outcome Variable
+
+First, we created our binary outcome variable representing the presence of one or more diagnosed chronic conditions in the study subjects. As stated earlier, the specific conditions we assessed for were:
+
+- Asthma
+- Arthritis
+- Cancer
+- Cardiovascular disease (including angina, heart attack, stroke, congestive heart failure and coronary heart disease)
+- COPD
+- Diabetes
+
+```{r}
+projB <- projB |>
+  mutate(chronic = case_when(
+    asthma == "Yes" | arthritis == "Yes" | chf == "Yes" | chd == "Yes" | diabetes == "Yes" | angina == "Yes" | heart_attack == "Yes" | stroke == "Yes" | copd == "Yes" | cancer == "Yes" ~ "Yes",
+    .default = "No"
+  ))
+```
+
+We also made sure the variable was a factor to be compatible with our logistic regression.
+
+```{r}
+projB <- projB |>
+  mutate(chronic = as.factor(chronic))
+```
+
+#### Making `gen_hc` an Ordinal Categorical Variable
+
+Next, we converted our outcome representing perceived health status, `gen_hc`, to be an ordinal categorical variable (named `gen_hco`) where each level is ordered 1-5 corresponding to the general health condition reported by the participant. We mapped the responses in the following manner:
+
+- 1_E represents excellent
+- 2_VG is for very good
+- 3_G is for good
+- 4_F is for fair
+- 5_P is for poor overall health
+
+```{r}
+projB <- projB |>
+    mutate(gen_hco = fct_recode(gen_hc,
+                             "1_E" = "Excellent,",
+                             "2_VG" = "Very good,",
+                             "3_G" = "Good,",
+                             "4_F" = "Fair, or",
+                             "5_P" = "Poor?"),
+           gen_hco = factor(gen_hco, ordered = TRUE))
+```
+
+### Re-leveling the Variables
+
+Since we converted the "Don't Know" and "Refused" responses to an NA but dropped the NAs for all variables, the variables still have more levels when only a certain number of levels are present. To correct this discrepancy, we re-leveled the variable to drop the unused levels. 
+
+```{r}
+projB <- projB |>
+  droplevels.data.frame()
+```
+
+### Tidying the Variable Responses
+
+At this point, all of the variables in our study set were formatted to fit the specifications of our analyses. As a final touch, we shortened the names of some of the categories in the `education_level` and `race_eth` variables to make them more concise and easily readable on any tables or graphs we produced.
+
+```{r}
+projB <- projB |>
+  mutate(education_level = fct_recode(education_level,
+                                      "9th-11th" = "9-11th grade (Includes 12th grade with no diploma)",
+                                      "High school diploma/GED" = "High school graduate/GED or equivalent"))
+```
+ 
+```{r}
+projB <- projB |>
+    mutate(race_eth = fct_recode(race_eth,
+                                      "Other race" = "Other Race - Including Multi-Racial",
+                                 "White" = "Non-Hispanic White",
+                                 "Black" = "Non-Hispanic Black",
+                                 "Asian" = "Non-Hispanic Asian"))
+```
+
+### Arranging the Tibble
+
+Additionally, we thought it was appropriate to rearrange the variables in our study set so that the participant id `seqn` appeared first, followed by the outcome and then predictor variables. Any remaining variables, including the indicator `status`, `orig.id` (automatically created by R after sampling), and the chronic condition variables used to generate `chronic` as a binary outcome, were removed. We made sure to keep a copy of the data containing these omitted variables in case we needed them for future analysis, but this version was not used in the study.
+
+```{r}
+projB_final <- projB |>
+  select(seqn, gen_hco, chronic, sex, age, race_eth, education_level, marital_status, insure_status, bmi,  adult_foodsecure, vig_rec_activity, avg_daily_drink)
+```
+
+## Printing and Saving The Final Tibble
+
+Finally, we saved our prepared study dataset, *projB_final*, as an .Rds file.
+
+```{r}
+saveRDS(projB_final, file="projB_final.rds")
+```
+
+# Code Book and Description
+
+|       Variable       |             Role             | Definition                                                        |
+|:-----------------:|:-----------------:|-----------------------------------|
+|       **seqn**       |              ID              | unique sequence number                                            |
+|      **status**      |              ID              | interview status                                                 |
+|       **sex**        |     Factor with 2 levels     | sex assigned at birth                                             |
+|       **age**        |           numeric            | Age in years; min. = 20, max. = 80                                |
+|     **race_eth**     |     Factor with 6 levels     | Race/ethnicity                                                    |
+| **education_level**  |     Factor with 5 levels     | Highest level of education achieved                               |
+|  **marital status**  |     Factor with 3 levels     | Current marital status                                            |
+| **avg_drink_month**  |           Numeric            | Average number of alcoholic drinks per month (1-15)               |
+|       **bmi**        |           Numeric            | Body Mass Index value                                             |
+|     **high_bp**      |            Factor with 2 levels            | Have you been told by a doctor that you have high blood pressure? |
+|     **diabetes**     |            Factor with 2 levels            | Have you been diagnosed with diabetes?                            |
+| **adult_foodsecure** |     Factor with 4 levels     | Level of adult food insecurity                                    |
+|      **gen_hc**      |     Factor with 6 levels     | General health condition; excellent to poor                       |
+|     **insure_status**      |            Factor with 2 levels           | Do you have health insurance?                                     |
+|      **asthma**      |           Factor with 2 levels            | Have you been diagnosed with asthma?                              |
+|    **arthritis**     |            Factor with 2 levels          | Have you been diagnosed with arthritis?                           |
+|       **chf**        |            Factor with 2 levels            | Have you been diagnosed with congestive heart failure?            |
+|       **chd**        |            Factor with 2 levels            | Have you been diagnosed with congenital heart disease?            |
+|      **angina**      |            Factor with 2 levels           | Have you been diagnosed with angina?                              |
+|   **heart_attack**   |            Factor with 2 levels            | Have you had a heart attack?                                      |
+|      **stroke**      |            Factor with 2 levels           | Have you had a stroke?                                            |
+|       **copd**       |            Factor with 2 levels            | Have you been diagnosed with asthma?                              |
+|      **cancer**      |            Factor with 2 levels            | Have you been diagnosed with cancer?                              |
+| **vig_rec_activity** |            Factor with 2 levels           | Do you engage in vigorous recreational activity?                  |
+|     **chronic**      |            Factor with 2 levels            | Do you have a chronic health condition?                           |
+|     **gen_hco**      | Ordered Factor with 5 levels | Ordered factor variable of `gen_hc`                               |
+|     **genhc_n**      |           Numeric            | Numeric variable of `gen_hc`                                      |
+
+## Numerical Description
+
+In addition to our codebook above, we produced a numerical summary of the working data set, `projB_final` using the `describe()` function. 
+
+```{r}
+Hmisc::describe(projB_final)
+```
+
+# Analyses
+
+The next part of this report consists of the two analyses we conducted with our study data.
+
+## Analysis 1
+
+To answer our research question of "how do socio-demographic factors influence the perceived health status among individuals in the United States?", we performed an ordinal regression model to analyze the relationship between socio-demographic factors and perceived health status. 
+
+For our model, our outcome was `gen_hco`, which is an ordinal factor variable. Our predictors were `sex`, `age`, `race_eth`, `education_level`, `marital_status`, and `insure_status`. We chose these predictors because they are fall into the category of socio-demographic factors that can pertain to an individual. Furthermore, we predicted that certain socio-demographic factors being varied-such as having a low level of education completed, being divorced/widowed, or not having insurance-would result in an increased level of general health condition reported, corresponding to a worse perceived health status based on our ordinal variable.
+
+## Analyzing the Data
+
+### Our Outcome: `gen_hco`
+
+Since `gen_hco` is a multi-category variable, we first chose to display the distribution of each category below. 
+
+```{r}
+ggplot(projB_final, aes(x = gen_hco, fill = gen_hco)) + 
+    geom_bar(aes(y = (..count..)/sum(..count..)), col = "black") +
+    geom_text(aes(y = (..count..)/sum(..count..), 
+                  label = scales::percent((..count..) / 
+                                        sum(..count..))),
+              stat = "count", vjust = 1.5, 
+              color = "black", size = 5) +
+    scale_y_continuous(labels = scales::percent) +
+    scale_fill_brewer(palette = "BuPu") +
+    guides(fill = "none") + 
+    labs(title = "Distribution of General Health Level Across Categories",
+         subtitle = "Outcome Distribution for `health_model`",
+         x = "General Health Level",
+         y = "Percentage")
+```
+
+Looking at the distribution above, we observed that we have most responses for a health level of good and the least for a health level of poor. 
+
+### Our Predictors: Demographic Variables
+
+Our predictors for this model included `sex`, `age`, `race_eth`, `educationa_level`, `marital_status`, and `insure_status`. We chose these variables to be the predictors for this model because we are interested in determining how socio-demographic factors influence patient-reported general health condition. To visualize each of the predictors, we produced ggplots of each predictor against our outcome of `gen_hco`. We began by visualizing the distribution of reported general health condition across sex. 
+
+```{r}
+p1 <- ggplot(projB_final, 
+       aes(x = sex, fill = gen_hco)) +
+  geom_bar(position = "dodge", col = "black") +
+  scale_fill_brewer(palette = "GnBu") +
+  labs(title = "Sex Distribution",
+       x = "Sex",
+       y = "Proportion",
+       fill = "General Health Level")
+p1
+```
+
+We observed that the distribution of each general health condition level between males and females appeared roughly equal.
+
+Next, we visualized the distribution of each general health condition level across each race/ethnicity. 
+
+```{r}
+p2 <- ggplot(projB_final, 
+       aes(x = race_eth, fill = gen_hco)) +
+  geom_bar(position = "dodge", col = "black") +
+  scale_fill_brewer(palette = "OrRd") +
+  labs(title = "Race & Ethnicity Distribution",
+       x = "Race & Ethnicity",
+       y = "Proportion",
+       fill = "General Health Level")
+p2
+```
+
+We observed that the proportion of a general health condition of good and very good are highest among black and white individuals compared to Asia, Mexican-American, other Hispanic, and other race.
+
+Next, we visualized the distribution of each general health condition level across each education level completed.
+
+```{r}
+p3 <- ggplot(projB_final, 
+       aes(x = education_level, fill = gen_hco)) +
+  geom_bar(position = "dodge", col = "black") +
+  scale_fill_brewer(palette = "GnBu") +
+  labs(title = "Level of Education Completed",
+       x = "Education Level",
+       y = "Proportion",
+       fill = "General Health Level")
+p3
+```
+
+From the plot above, we observed that the highest proportion of a score of 'good' is from those who come some college or an AA degree. 
+
+Next, we visualized the distribution of each general health condition level across each marital status.
+
+```{r}
+p4 <- ggplot(projB_final, 
+       aes(x = marital_status, fill = gen_hco)) +
+  geom_bar(position = "dodge", col = "black") +
+  scale_fill_brewer(palette = "OrRd") +
+  labs(title = "Marital Status Distribution",
+       x = "Marital Status",
+       y = "Proportion",
+       fill = "General Health Level")
+p4
+```
+
+From the plot above, we observed that the highest proportion of a general health condition level of very good is from those who are married/living with a partner.
+
+Next, we visualized the distribution of each general health condition level across insurance status.
+
+```{r}
+p5 <- ggplot(projB_final, 
+       aes(x = insure_status, fill = gen_hco)) +
+  geom_bar(position = "dodge", col = "black") +
+  scale_fill_brewer(palette = "GnBu") +
+  labs(title = "Insurance Status",
+       x = "Insurance?",
+       y = "Proportion",
+       fill = "General Health Level")
+p5
+```
+
+From the plot above, we observed shows that the highest proportion of a general health condition of very good is from those who answered yes to having any form of health insurance.
+
+### Checking for Collinearity
+
+Next, we checked for collinearity between our predictors to assess if that would be a reason that we would see high standard error values. 
+
+```{r}
+vif(polr(gen_hco ~ sex + age + race_eth + education_level + marital_status + insure_status, data = projB_final, Hess = TRUE))
+```
+The variance inflation factors are a bit higher than is ideal, so we kept issues regarding collinearity in mind as we fitted and analyzed our model.
+
+### Transformation Analysis & Assessment for Nonlinear Terms
+
+We chose not to perform any transformations of the data.
+
+## Fitting the Model: Proportional Odds Logit Regression Model
+
+Next, we were ready to fit our model. We first began by confirming that our outcome, `gen_hco`, is in fact an ordered factor.
+
+```{r}
+is.ordered(projB_final$gen_hco)
+```
+
+Since we confirmed that our outcome is an ordered factor variable, we moved on to fitting our proportional odds logit regression model. We fit the model by using the `polr()` function.
+
+```{r}
+genhealth_model <- polr(gen_hco ~ sex + age + race_eth + education_level + marital_status + insure_status, data = projB_final, Hess = TRUE)
+
+summary(genhealth_model)
+```
+
+Our model has 4 intercepts for our `gen_hco` and 14 slopes for our 6 predictors, 3 of which are multi-level categorical variables.
+
+We then used the `confit` function to produce the 95% confidence intervals of the coefficients for each of the levels of the each predictor.  
+
+```{r}
+confint(genhealth_model)
+```
+
+Our model predicts that the only socio-demographic factor that is closely associated with general health status is being a college graduate or above. The model produced a coefficient of -1.8019 with 95% confidence interval of (-2.1803, -1.425). 
+
+### Fitting the model using `lrm()`
+
+Before we begin making predictions, we fit the model using `lrm()` to display the odds ratio for each predictor.
+
+```{r}
+d <- datadist(projB_final)
+options(datadist = "d")
+ghm_lrm <- lrm(gen_hco ~ sex + age + race_eth + education_level + marital_status + insure_status, 
+              data = projB_final, x = T, y = T)
+ghm_lrm
+```
+
+We then produced a summary of the `ghm_lrm` model.
+
+```{r}
+summary(ghm_lrm)
+```
+
+Next, we produced a plot of the odds ratios. 
+
+```{r}
+plot(summary(ghm_lrm))
+```
+
+Looking at the plot of odds ratios, an educational completion level of less than 9th grade compared to some college or an AA degree has the highest odds ratio of 3.497. This means that completing less than 9th is associated with an 3.497 times increased odds of reporting a higher (worse) general health condition.
+
+### Plotting the Fitted Model: a Nomogram
+
+Next, we plotted the fitted model by producing a nomogram. 
+
+```{r}
+fun.ge3 <- function(x) plogis(x - ghm_lrm$coef[1] + ghm_lrm$coef[2])
+fun.ge4 <- function(x) plogis(x - ghm_lrm$coef[1] + ghm_lrm$coef[3])
+fun.ge5 <- function(x) plogis(x - ghm_lrm$coef[1] + ghm_lrm$coef[4])
+
+plot(nomogram(ghm_lrm, fun=list('Prob Y >= 2 (VG or worse)' = plogis, 
+                               'Prob Y >= 3 (Good or worse)' = fun.ge3,
+                               'Prob Y >= 4 (Fair or Poor)' = fun.ge4,
+                               'Prob Y = 5 (Poor)' = fun.ge5)))
+```
+
+The nomogram also demonstrates that having some college or an AA degree consistently impacts our outcome which is the level of reported general health condition. 
+
+## Interpreting Effect Size: POLR Model: `genhealth_model`
+
+We then took the exponential form of the coefficients produced from the POLR model to compare & interpret the effect size. 
+
+```{r}
+tidy(genhealth_model, exponentiate = TRUE, conf.int = TRUE) |>
+filter(coef.type == "coefficient") |>
+gt() |> fmt_number(estimate:conf.high, decimals = 3)
+```
+
+Looking the effect size, an education level of college graduate or above produced the smallest effect size. we observed that having an education level of college graduate and above is associated with a lower general health condition level. In other words, if someone reports being a college graduate or above, then there is a 0.165 times odds that they will report a high (poor) general health condition.  
+
+## Making Predictions
+
+Using our `genhealth_model`, we wanted to predict what the general health condition would be for Clyde, a 55 year old white male who is a college graduate or above, is not currently married, and has insurance, as well as for Bonnie, a 50 year old black female who has a high school diploma/a GED, is married, and does not have insurance.
+
+```{r}
+temp.dat <- data.frame(subject = c("Clyde", "Bonnie"),
+                     age = c(55, 50),
+                     sex = c("Male", "Female"),
+                     race_eth = c("White", "Black"),
+                     education_level = c("College graduate or above", "High school diploma/GED"),
+                     marital_status = c("Widowed/Divorced/Separated", "Married/Living with Partner"),
+                     insure_status = c("Yes", "No"))
+temp.dat
+```
+
+```{r}
+predict(genhealth_model, temp.dat, 
+        type = "p")
+```
+
+```{r}
+predict(genhealth_model, temp.dat)
+```
+
+Our model successfully predicted that Clyde will report a general health condition of very good (2) and that Bonnie, who has a different set of socio-demographic parameters from Clyde, will report a general health condition of good (3) on a 1-5 scale with 1 being excellent and 5 being poor health. We can attribute the difference in general health condition predictions to the changes between their socio-demographic information. 
+
+### Cross-Tabulation for Predictions
+
+Using the `predict()` function, we generated a cross-tabulation table for the predictions of the `genhealth_model`. A cross-tabulation table of predictions looks at the number of predictions for an ordinal multi-categorical variable (in the rows) compared to the actual results (in the columns).
+
+```{r}
+addmargins(table(predict(genhealth_model), projB_final$gen_hco))
+```
+
+Our model predicts that no subjects will be report having excellent or poor health. Some will report having fair health but most will report having very good or good health in general.
+
+## Model Validation
+
+Next, we moved on to validating our POLR model. To validate our model, we used our model, `ghm_lrm` that was fitted using `lrm()`. We then used the `set.seed()` to randomly pick the observations with the default number of bootstraps which is 40, resulting in 40 observations. 
+
+```{r}
+set.seed(432); validate(ghm_lrm)
+```
+
+Looking at the R^2 values produced, we can see that there is a difference in R^2 values from the original to the corrected sample. The original sample had a value of 0.1293 and the corrected value was 0.1158, which is a difference of 0.0134. This indicates that our original R^2 sample is being over fit by a factor of 0.0134 which is relatively low.
+
+Next, we then used Somers’d (Dxy) to calculate the change in C statistic from the Dxy values produced in the `ghm_lrm` model.
+
+```{r}
+initial <- 0.5 + (0.2962/2)
+corrected <- 0.5 + (0.2874/2)
+
+(initial - corrected)
+```
+
+The change in the C-statistic is 0.0044. This is a very small change, indicating that if our model were to be fitted to the corrected data frame, the area under the curve would be only 0.4 percentage points smaller.
+
+### Testing the Proportional Odds Assumption
+
+For testing the assumption of proportional odds, we want to compare the fit of the proportional odds logistic regression to a model that does not make that assumption, such as a multinomial model. In order to test our proportional odds assumption, we utilized the `multinom()` function to fit our current model. We named this model `genhealthmod_mutlinom`. 
+
+```{r}
+(genhealthmod_multinom <- multinom(gen_hco ~ sex + age + race_eth + education_level + marital_status + insure_status, data = projB_final))
+```
+
+It appears that the multinominal model has 4 intercepts and 56 slopes, for a total of 60 parameters. Comparing it to our original POLR model, the POLR model had 4 intercepts and 14 slopes, for a total of 18 parameters. The difference between these parameters is 42. 
+
+Next, we used the value of the difference in parameters in sequence to build our test of the proportional odds assumption.
+
+```{r}
+LL_polr <- logLik(genhealth_model)
+LL_multinom <- logLik(genhealthmod_multinom)
+(G <- -2 * (LL_polr[1] - LL_multinom[1]))
+```
+
+```{r}
+pchisq(G, 42, lower.tail = FALSE)
+```
+
+Our calculated p-value is very small, indicating that the proportional odds logit regression model actually fits worse than the more complex multinomial logit model. However, we are not ruling out that the proportional odds logit regression model does not produce a better fit as the p-value produced is not the only way to compare the fit of the 2 models. We can next validate the fit of the models by comparing the log of likelihood test and the produced AIC & BIC of the 2 models. 
+
+### Plot of Residuals
+
+Next, we produced a plot of residuals to visualize how each predictor varies as move up in general health condition levels.
+
+```{r}
+par(mfrow = c(2,2))
+resid(ghm_lrm, 'score.binary', pl=TRUE)
+par(mfrow= c(1,1))
+```
+
+Looking at the plots produced above, we observed that all of our predictors vary as we move up in general health condition level. However, `age` seems to be the most stable predictor.
+
+## Additional Model Comparisons
+
+To compare the fit of the two models, `genhealth_model` and `genhealthmod_multinom`, we first ran a log of likelihood test using the function `logLik()` for the `genhealth_model()`.
+
+```{r}
+logLik(genhealth_model)
+```
+
+Next, we ran a log of likelihood test using the function `logLik()` for the `genhealthmod_multinom()`
+
+```{r}
+logLik(genhealthmod_multinom)
+```
+
+The log of likelihood test produced similar values, however, the degrees of freedom between the two are very different.
+
+We then used the `AIC()` and `BIC()` function to obtain the AIC and BIC values of the POLR model and the multinomial model.
+
+```{r}
+AIC(genhealth_model, genhealthmod_multinom)
+```
+
+```{r}
+BIC(genhealth_model, genhealthmod_multinom)
+```
+
+For comparing AIC and BIC values between models, the more ideal model usually has both a lower AIC and BIC, indicating a better fit. Looking at the AIC & BIC values produced above, the `genhealth_model` has both a lower AIC & BIC than the `genhealthmod_multinom` model, indicating that this model produced a more ideal fit.
+
+Overall, despite the POLR model not passing the odds of assumption test, we decided that that model produced the best fit of the data given that it used less than the maximum allowed degrees of freedom and produced the lowest and thus, strongest, AIC and BIC values. 
+
+## Analysis 2
+
+To answer our research question of "How do lifestyle behaviors and health indicators contribute to the risk of chronic conditions?", we tested a Bayesian logistic regression model to analyze the relationship between the aforementioned predictors and the presence of diagnosed chronic conditions in study participants.
+
+We chose to fit this model as our outcome of choice was binary, which is ideal for a logistic regression. Furthermore, having worked with the glm() function to fit our logistic models before, we wanted to apply the principles of Bayesian inference in our regression to investigate how our results might change.
+
+For our model, our outcome was the binary variable `chronic`, while our predictors included `bmi`, `adult_foodsecure`, `vig_rec_activity` and `avg_daily_drink`, as well as `sex`, `age`, and `race_eth` as incorporated in the previous analysis. We chose the former as relevant lifestyle behaviors and health indicators that would supplement the socio-demographic factors to provide a holistic look at why an individual might develop a chronic condition. We also predicted that increasing age, bmi and average daily drinks would increase the risk of developing a chronic condition, while better food security and engaging in vigorous recreational activity would decrease the risk.
+
+### Distribution of Outcome
+
+Given that our outcome was binary, we first chose to display the distribution of each category below.
+
+```{r}
+
+projB |> tabyl(chronic) |> adorn_pct_formatting() |>
+  adorn_totals()
+
+ggplot(projB, aes(x = chronic, fill = chronic)) + 
+    geom_bar(aes(y = (..count..)/sum(..count..)), col = "black") +
+    geom_text(aes(y = (..count..)/sum(..count..), 
+                  label = scales::percent((..count..) / 
+                                        sum(..count..))),
+              stat = "count", vjust = 1.5, 
+              color = "black") +
+    scale_y_continuous(labels = scales::percent) +
+    scale_fill_brewer(palette = "GnBu") +
+    guides(fill = "none") + 
+    labs(title = "Distribution of Chronic Condition Status",
+         subtitle = "Outcome Distribution for `disease_model`",
+         x = "Presence of Chronic Condition",
+         y = "Percentage")
+
+```
+
+Looking at the plot above, we observed that the categories were roughly equal, with 68 more participants reporting a diagnosed chronic condition than not.
+
+### Partition Data into Training/Test Sets
+
+Next, we began fitting our model using an approach shared by Dr. Love during class. We began by creating a 'recipe' that we could then integrate into a *tidymodels* workflow throughout this section.
+
+### Model Recipe
+
+```{r}
+projB_rec <- recipe(chronic ~ sex + age + race_eth + vig_rec_activity + adult_foodsecure + avg_daily_drink + bmi, data = projB_final) |>
+  step_impute_bag(all_predictors()) |>
+  step_dummy(all_nominal(), -all_outcomes()) |>
+  step_normalize(all_predictors())
+```
+
+### Specify Engines
+
+Next, we specified the engines that our models would be using to fit the data. One of the goals of this analysis was to compare our Bayesian approach to the standard approach of using glm() to fit a logistic model, so we utilized glm() as a 'control' and the 'stan' engine provided in *tidymodels* for Bayesian estimation.
+
+```{r}
+projB_glm_model <- logistic_reg() |>
+  set_engine("glm")
+
+prior_dist <- rstanarm::normal(0,3)
+
+projB_stan_model <- logistic_reg() |>
+  set_engine("stan",
+             prior_intercept = prior_dist,
+             prior = prior_dist)
+
+```
+
+### Fit Models
+
+```{r}
+#Workflows
+projB_glm_wf <- workflow() |>
+  add_model(projB_glm_model) |>
+  add_recipe(projB_rec)
+
+projB_stan_wf <- workflow() |>
+  add_model(projB_stan_model) |>
+  add_recipe(projB_rec)
+
+#Fit
+fit_A <- fit(projB_glm_wf, projB_final)
+
+set.seed(432)
+fit_B <- fit(projB_stan_wf, projB_final)
+
+```
+
+### Produce and Compare Fit Coefficients
+
+Now, we were ready to fit our models. We did so by fitting the data to the glm and stan models, titled 'A' and 'B' respectively, as shown below.
+
+```{r}
+
+A_tidy <- tidy(fit_A, conf.int = T) |>
+  mutate(modname = "glm")
+
+B_tidy <- broom.mixed::tidy(fit_B, conf.int = T) |>
+  mutate(modname = "stan")
+
+coefs_comp <- bind_rows(A_tidy, B_tidy)
+B_tidy |> gt()
+```
+
+### Assessing Model Fit
+
+Next, we obtained fit statistics for both of our logistic models. We did so by obtaining their C-statistics and plotting the respective ROC curves
+
+```{r}
+#Predictions
+glm_probs <- 
+    predict(fit_A, projB_final, type = "prob") |>
+    bind_cols(projB_final |> select(chronic))
+
+stan_probs <- 
+    predict(fit_B, projB_final, type = "prob") |>
+    bind_cols(projB_final |> select(chronic))
+```
+
+```{r}
+#C statistics
+glm_probs |> roc_auc(chronic, .pred_Yes, 
+                      event_level = "second") |>
+    gt() |> fmt_number(decimals = 5) |> tab_options(table.font.size = 20)
+
+stan_probs |> roc_auc(chronic, .pred_Yes, 
+                      event_level = "second") |>
+    gt() |> fmt_number(decimals = 5) |> tab_options(table.font.size = 20)
+```
+
+Looking at the output above, we observed that the C-statistics for both models were almost nearly identical, with that of the glm() model being 0.7809 and that of the Bayesian model being 0.78089.
+
+Next, we produced ROC plots for the models.
+
+```{r}
+#ROC plots
+glm_roc <- glm_probs |>
+    roc_curve(chronic, .pred_Yes, event_level = "second")
+autoplot(glm_roc)
+
+stan_roc <- stan_probs |>
+    roc_curve(chronic, .pred_Yes, event_level = "second")
+autoplot(stan_roc)
+```
+
+Again, the primary finding here was that both models performed equally. The AUC value of ~0.7809 indicated that the models had moderately good discriminative ability, being better than random chance at distinguishing between participants with or without a chronic condition.
+
+### Validated Summaries
+
+Next, we performed 5-fold cross validation using functions from *tidymodels* to validate the performance of our Bayesian model. Similarly, we validated our glm() model to obtain its quality of fit.
+ 
+```{r}
+
+folds <- vfold_cv(projB_final, v=5, strata=chronic)
+
+fit_rf <-
+  workflow() |>
+  add_model(projB_stan_model) |>
+  add_recipe(projB_rec)
+
+set.seed(432432)
+
+fit_results <- 
+  fit_rf |>
+  fit_resamples(folds)
+```
+
+```{r}
+validate(lrm(chronic ~ sex + age + race_eth + vig_rec_activity + adult_foodsecure + avg_daily_drink + bmi, data=projB_final, x=TRUE,y=TRUE))
+```
+
+```{r}
+collect_metrics(fit_results) |>
+  filter(.metric=='roc_auc') |> gt() 
+
+0.5 +(0.4853/2)
+```
+
+From our validated data, we were able to obtain the validated C-statistics for our models. Firstly, we observed that the models again performed very similarly, with respective C-statistic values of 0.743 for glm() and 0.774 for the Bayesian approach. Furthermore, we also observed that the performance of the models did not suffer as much after validation. This was promising, as it indicated that our models could be generalized to new data more readily.
+
+### Model Choice
+
+As shown above, the validated C-statistics we obtained for the logistic models using the standard and Bayesian approach were 0.743 and 0.774, respectively. While both models had very similar fit, in the end we decided the Bayesian model to be superior due to its higher AUC value.
+
+### Summary Of Effects
+
+Having chosen the Bayesian model as our superior model, we now analyzed it with respect to our research question. First, we wanted to view the effect sizes of our model in the form of odds ratios.
+
+```{r}
+#Odds Ratios
+
+B_odds <- B_tidy |> 
+    mutate(odds = exp(estimate),
+           odds_low = exp(conf.low),
+           odds_high = exp(conf.high)) |>
+    filter(term != "(Intercept)") |>
+    select(modname, term, odds, odds_low, odds_high)
+```
+
+```{r}
+#Effect Sizes
+B_odds |> gt()
+```
+
+```{r}
+#Plots
+ggplot(B_odds, aes(x = term, y = odds,
+                  ymin = odds_low, ymax = odds_high)) +
+  geom_point(position = position_dodge2(width = 0.4)) +
+  geom_pointrange(position = position_dodge2(width = 0.4), color="blue") +
+  geom_hline(yintercept = 1, lty = "dashed") +
+  coord_flip() +
+  labs(x = "", y = "Odds Ratio Estimate (with 95% CI)",
+    title = "Coefficients as Odds Ratios")
+```
+
+Looking at the plot above, which represents the tabulated odds ratios, we observed that only one variable, being age, had an effect size that stood out visually. With the odds ratio equaling 2.805, we interpreted this as an individual being one year older corresponding to a 2.805 times increase in the risk of being diagnosed with a chronic condition. As for the other variables, their effect sizes seemed to be much closer to 1, and confidence intervals crossing 1 further supported the notion that their effect on the outcome was less conclusive.
+
+
+### Predictions
+
+Now, we wanted to test the predictive ability of our model. To do so, we created a tibble with identical
+values for all predictor variables except
+age to represent the following scenario:
+
+
+Two men with identical race, BMI, drinking habits, physical activity level,
+food security, however Harry is 25 and
+Clyde is 75.
+
+```{r}
+newdata=tibble(name=c('Harry','Clyde'),
+               age=c(25,75),
+       sex=c('Male','Male'),
+       race_eth=c('Mexican American', 'Mexican American'),
+       vig_rec_activity=c('Yes','Yes'),
+       adult_foodsecure=c('AD full food security: 0', 'AD full food security: 0'),
+avg_daily_drink=c(2,2),
+bmi=c(40,40)
+)
+
+predict(fit_B, new_data = newdata)|>
+    bind_cols(newdata |> select(name)) |> gt()
+```
+
+Looking at the output above, our model predicted that Harry would not be diagnosed with a chronic condition, while Clyde would. This is consistent with the observed effect size showing a
+positive odds ratio for the age variable.
+
+# Conclusions and Discussion
+
+For this project, our goal was to answer two scientific research questions. Our first research question was how do socio-demographic factors influence the perceived health status among individuals in the United States? Our second research question was how do lifestyle behaviors and health indicators contribute to the risk of chronic diseases?
+
+## Answering Research Question 1
+
+To answer our first research question, we ran a proportional odds logit regression model with 6 predictors, `sex`, `age`, `race_eth`, `education_level`, `marital_status`, and `insure_status`, and our outcome, `gen_hco`, which represents the reported general health condition on an ordered 1-5 scale with 1 being excellent and 5 being poor. 
+
+We had predicted that certain socio-demographic factors being varied such as having a low level of education completed, being divorced/widowed, or not having insurance would result in an increased (worse)  level of general health condition reported. Overall, we were not able to make any substantial general assumptions from the POLR model that different socio-demographic information such as different race/ethnicity or having insurance versus not having insurance influences the level (1-5) of the reported general health condition. Also, most coefficients were below 0 for the each predictor level so would not likely consistently impact the outcome for the date. We were also unable to assume proportional odds of our proportional odds logit regression model when comparing it a null model, in our case, a multinomial logit model. In other words, we are unable to draw conclusions about substantial correlation nor causation on the effect of socio-demographic on general health condition. 
+
+## Answering Research Question 2
+
+To answer our second research question, we ran a Bayesian regression model to investigate how our outcome, the binary variable `chronic`, was affected by our predictors`bmi`, `adult_foodsecure`, `vig_rec_activity` `avg_daily_drink`, `sex`, `age`, and `race_eth`.
+
+## Our Limitations and Next Steps
+
+One major limitation of our study was that our predictors for analysis 1 were not very strong.
+Another limitation with this study was the potential issue of collinearity that we has acknowledged at the beginning of the study. When assessing for collinearity, we found that there was a decently high likelihood of collinearity between the predictors, this likely results in high levels of standard error within our models. 
+
+## Key Learning Takeaways
+
+As a results of doing this project, we learned about the importance of variable selection, data cleaning, and model selection. When completing this project, we also learned how to deal with variables that had a high level of missing cases by using imputation. Overall, this project tested every facet of the knowledge we gained from this course as well as 431, and allowed us to showcase and reinforce our analytical skills.
+
+# References and Acknowledgments
+
+## References
+
+Centers for Disease Control and Prevention. NHANES Questionnaires, Datasets, and Related Documentation.
+  Retrieved from
+  https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?Cycle=2017-2020
+
+## Acknowledgments
+
+We would like to thank Dr. Love for his support and guidance throughout this course, as well as his willingness to accommodate us despite some previous shortcomings. We would also like to thank the TAs for their time and effort in contributing to the course experience.
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

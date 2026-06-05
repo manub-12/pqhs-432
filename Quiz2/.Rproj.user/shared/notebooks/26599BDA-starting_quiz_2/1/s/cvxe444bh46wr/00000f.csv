@@ -1,0 +1,8 @@
+"0","data6 <- read_csv(here(""data/data6.csv""), show_col_types = FALSE) |>"
+"0","  clean_names() |>"
+"0","  mutate(across(where(is.character), as_factor)) |>"
+"0","  mutate(subject = as.character(subject)) |>"
+"0","  mutate(satfin = factor(fct_relevel(satfin, ""Not"", ""Satisfied"", ""Very""), "
+"0","                         ordered = TRUE)) |>"
+"0","  mutate(partyid = factor(fct_relevel(partyid, ""Strong_Dem"", ""Dem"", ""Lean_Dem"", "
+"0","                                  ""Indep"", ""Lean_Rep"", ""Rep"", ""Strong_Rep"")))"

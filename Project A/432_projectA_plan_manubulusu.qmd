@@ -1,0 +1,396 @@
+---
+title: "Risk Factors for Substance Abuse and Depression Among Older Adults"
+subtitle: "Using the 2022 Health and Retirement Study"
+author: "Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: lux
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor) 
+library(naniar)
+
+library(broom)
+library(caret)
+library(car)
+library(mice)
+library(gt)
+library(patchwork)
+library(rms)
+library(mosaic)
+library(haven)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_bw()) 
+```
+
+# Data Source
+
+This project utilizes the 2022 Health and Retirement Study (HRS) Core data set (zip file found here, log-in required: <https://hrsdata.isr.umich.edu/data-products/2022-hrs-core>).
+
+This data set is an early release of the HRS, sponsored by the NIA and conducted by the University of Michigan, consisting of information regarding the economic, health, marital, and family status of older American residents and their spouses/partners.
+
+I chose to use the respondent-level data from the Preload (h22pr_r), Coverscreen (h22a_r), Physical Health (h22c_r) and Employment (h22j_r) files. These files were obtained in .sas7bdat format from the 'h22sas' folder inside the provided zip file.
+
+# The Subjects
+
+The HRS data sets contain information on 15856 subjects obtained via face-face, telephone, or web-administered surveys. The study population consists of American residents over age 50 and their spouses/partners. My final study sample consisted of 1299 randomly-selected subjects.
+
+# Loading and Tidying the Data
+
+## Loading the Raw Data
+
+The code below uses the `read_sas` function to output raw R tibbles from each of the .sas7bdat files containing the data of interest.
+
+```{r}
+preload <- read_sas('h22pr_r.sas7bdat')
+coverscreen <- read_sas('h22a_r.sas7bdat')
+phys_health <- read_sas('h22c_r.sas7bdat')
+employment <- read_sas('h22j_r.sas7bdat')
+```
+
+## Cleaning the Data
+
+### Selecting Variables We'll Use
+
+Several ID variables are implemented in various combinations within the HRS data to identify individual records in each data set. Within the respondent-level data that I chose for this study, each observation was distinguished by two variables: `HHID`, which uniquely identifies each sample household, and `PN`, which uniquely identifies each respondent within each household. To create a single-variable identifier for each respondent, I simply appended `PN` to `HHID` within each tibble. 
+
+I then selected for my variables of interest within each tibble before joining them all together using my new ID variable.
+
+```{r}
+# Creating ID variable
+preload <- preload |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SX060_R)
+
+coverscreen <- coverscreen |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SA019)
+
+phys_health <- phys_health |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SC001, SC118, SC083, SC223, SC150)
+
+employment <- employment |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SJ005M1)
+
+# Joining data together
+studydata <- preload |>
+  inner_join(coverscreen, by="ID") |>
+  inner_join(phys_health, by="ID") |>
+  inner_join(employment, by="ID")  
+  
+```
+
+### Changing Variable Names
+
+Next, I renamed my study variables to make them easier to identify and interpret.
+
+For analysis, I had chosen the following quantitative variables:
+
+`age` - age of the respondent in years 
+
+`num_smoke` - number of cigarettes smoked per day
+
+And the following categorical variables:
+
+`sex` - sex of the respondent 
+
+`rep_health` - respondent self-reported health 
+
+`sleep_trbl` - frequency of trouble falling asleep 
+
+`phys_act` - frequency of vigorous physical activity 
+
+`employed` - current employment status
+
+`depr` - respondent felt depressed in past year
+
+```{r}
+studydata <- studydata |>
+  rename(sex = SX060_R,
+         age = SA019,
+         rep_health = SC001,
+         sleep_trbl = SC083,
+         phys_act = SC223,
+         depr = SC150,
+         num_smoke = SC118,
+         employed = SJ005M1
+         ) |>
+  janitor::clean_names()
+  
+```
+
+### Sampling the Data
+
+Next, I took a random sample of 2000 observations from my combined data set. Before doing so, I made sure to filter the data for complete cases on my chosen outcome variables - `num_smoke` and `depr`.
+
+```{r}
+set.seed(11)
+studysample <- studydata |>
+  filter(complete.cases(num_smoke, depr)) |>
+  slice_sample(n=2000)
+```
+
+### Converting Variable Types
+
+Next, I needed to convert my categorical variables to factors to ensure that they were properly labelled and would function as intended in my regression models. I did this for the `sex`, `rep_health`, `sleep_trbl`, `phys_act`, `depr` and `employed` variables.
+
+For `rep_health`, `sleep_trbl`, `phys_act`, `depr` and `employed`, I removed the "Don't Know" and "Refused" answers, as well as another answer option representing a non-response for a web-administered survey. The former two answers were also present in `num_smoke` as numeric values despite the variable being quantitative, so I removed them there as well.
+
+For `depr`, I also combined two answers into a single category. In the original HRS survey, the question corresponding to this variable asked, "Have you felt depressed in the past year for two or more weeks in a row?". I wanted the outcome of my analysis to be whether or not the respondent had recently experienced depression, so I combined "Yes" and "Did not feel depressed because of anti-depressant medication" into a single Yes category. I felt this was justified since the latter answer entails that the respondent had experienced symptoms of depression not long before they started taking medication for it. 
+
+Finally, for `employed` I removed the "Other" category and combined the responses answering "Unemployed and looking for work" and "Temporarily laid off" into a single Unemployed category to indicate that the respondent was not currently working.
+
+```{r}
+studysample <- studysample |>
+  
+# Filtering out unwanted outcomes
+  filter((!(rep_health %in% c(-8, 8, 9)) | is.na(rep_health))) |>
+  filter((!(sleep_trbl %in% c(-8, 8, 9)) | is.na(sleep_trbl))) |>
+  filter((!(phys_act %in% c(-8, 8, 9)) | is.na(phys_act))) |>
+  filter((!(depr %in% c(-8, 8, 9)) | is.na(depr))) |>
+  filter((!(employed %in% c(3, 7, 8, 98, 99)) | is.na(employed))) |>
+  filter((!(num_smoke %in% c(98, 99)) | is.na(num_smoke))) |>
+  
+# Converting categorical variables to factors
+  mutate(across(c('sex', 'rep_health', 'sleep_trbl', 'phys_act', 'depr', 'employed'), as.factor)) |>
+  droplevels() |>
+  mutate(sex=recode_factor(sex,
+                        '1' = 'Male',
+                        '2' = 'Female')) |>
+  mutate(rep_health=recode_factor(rep_health,
+                        '1' = 'Excellent',
+                        '2' = 'Very Good',
+                        '3' = 'Good',
+                        '4' = 'Fair',
+                        '5' = 'Poor')) |>
+  mutate(sleep_trbl=recode_factor(sleep_trbl,
+                        '1' = 'Most Of Time',
+                        '2' = 'Sometimes',
+                        '3' = 'Almost Never')) |>
+  mutate(phys_act=recode_factor(phys_act,
+                        '1' = '2+ Weekly',
+                        '2' = '1 Weekly',
+                        '3' = '1-3 Monthly',
+                        '4' = 'Almost Never',
+                        '7' = 'Daily')) |>
+  mutate(depr=recode_factor(depr,
+                        '1' = "Yes",
+                        '3' = "Yes",
+                        '5' = "No")) |>
+  mutate(employed=recode_factor(employed,
+                        '1' = "Employed",
+                        '2' = "Unemployed",
+                        '3' = "Unemployed",
+                        '4' = "Disabled",
+                        '5' = "Retired",
+                        '6' = "Homemaker"
+                        )) |>
+  zap_labels()
+```
+
+# The Tidy Tibble
+
+## Listing the Tibble
+
+My final study tibble is displayed below:
+
+```{r}
+studysample
+```
+
+## Size and Identifiers
+
+As shown above, my tibble contains 1299 observations and 8 study variables, along with the 9th ID variable. To ensure that my ID variable, `id`, contained only unique values, I used the `n_distinct` function.
+
+```{r}
+n_distinct(studysample$id)
+```
+
+As shown above, there are 1299 unique values corresponding to each observation in the tibble.
+
+## Save The Tibble
+
+Finally, I saved my tibble to an .Rds file for easy retrieval.
+
+```{r}
+write_rds(studysample, file="studysample.Rds")
+```
+
+# The Code Book
+
+1.  **Sample Size:** My complete tibble `studysample` consists of `r nrow(studysample)` subjects randomly sampled from the HRS 2022 core data set.
+
+2.  **Missingness:** Out of the `r nrow(studysample)` subjects in my sample, `r n_case_complete(studysample |> select(id, sex, age, rep_health, sleep_trbl, phys_act, depr, employed, num_smoke))` have complete data on all variables listed below.
+
+3.  **Outcomes:** For my analysis, the outcomes I chose are the quantitative variable `num_smoke`, which represents the number of cigarettes the respondent smokes per day, and the binary categorical variable `depr`, which answers whether or not the subject has recently experienced depression.
+
+4.  **Predictors:** Both of my models include `age` and `sex` as candidate predictors. Additionally, my linear model also includes `employed` and `rep_health`, while my logistic model also includes `sleep_trbl` and `phys_act` as predictors.
+
+5.  **Additional Variables:** In addition to my predictor/outcome variables, my tibble also contains the subject-identifying variable `id`.
+
+| Variable | Role | Type | Description |
+|--------:|:-------:|:-------:|:---------------------------------------------|
+| `id` | identifier | - | Subject identifying code created from HRS household ID (HHID) and person number (PN) |
+| `sex` | predictor | categorical | Respondent sex - (Male or Female) |
+| `age` | predictor | quantitative | Respondent age - (years) |
+| `rep_health` | predictor | categorical | Self-reported health level of respondent - (5 categories: Poor, Fair, Good, Very Good, Excellent) |
+| `num_smoke` | outcome | quantitative | Number of cigarettes respondent smokes per day |
+| `sleep_trbl` | predictor | categorical | How often respondent has trouble falling asleep? - (3 categories: Almost Never, Sometimes, Most of the Time) |
+| `phys_act` | predictor | categorical | How often respondent participates in vigorous physical activity? - (5 categories: Daily, Twice/Week, Once/Week, 1-3x/Month, Almost Never) |
+| `depr` | outcome | categorical | Respondent experienced depression in past year? - (Yes or No) |
+| `employed` | predictor | categorical | Employment status of respondent - (5 categories: Employed, Unemployed, Disabled, Retired, Homemaker)
+
+
+## Numerical Description
+
+```{r}
+data_codebook(studysample)
+```
+
+# Linear Regression Plans
+
+## My First Research Question
+
+Keeping my study variables in mind, my first research question is as follows:
+
+Among a sample of adults aged 50 or older and their spouses/partners from the 2022 Health and Retirement Study, who are all current smokers, how effectively can we the number of cigarettes smoked per day, using age, sex, employment status, and self-reported overall health?
+
+## My Quantitative Outcome
+
+My quantitative outcome is `num_smoke`, representing the number of cigarettes the subject smokes per day. I am interested in predicting this value using known determinants of substance use/abuse in adults.
+
+I have complete daily cigarette use data for all `r n_case_complete(studysample |> select(num_smoke))` subjects in my `studysample` tibble. This data includes `r n_distinct(studysample$num_smoke)` different values ranging from 0 to 80 cigarettes per day.
+
+```{r}
+p1 <- ggplot(studysample, aes(sample = num_smoke)) +
+  geom_qq(col = "dodgerblue") + geom_qq_line(col = "red") + 
+  labs(title = "Normal Q-Q plot of Cigarettes \n Smoked Per Day", x = "",
+       y = "# of Cigarettes ")
+
+p2 <- ggplot(studysample, aes(x = num_smoke)) +
+  geom_histogram(binwidth = 5, col = "white", fill = "dodgerblue") +
+  labs(title = "Histogram of Cigarettes \n Smoked Per Day", x = "# of Cigarettes")
+
+p1 + p2
+```
+
+According to the histogram above, the distribution of cigarettes smoked daily appears to be skewed right, due to the presence of extreme outliers (for example, the subject response of 80 cigarettes per day). These outliers are also visible on the Q-Q plot and impact the normality of the variable's distribution.
+
+### Transforming the Outcome
+
+```{r}
+test_model <- lm(num_smoke+1 ~ age + sex + employed + rep_health, data=studysample)
+boxCox(test_model)
+powerTransform(test_model)
+```
+
+The Box-Cox plot and estimated transformation parameter above suggest that a log transformation for `num_smoke` could be appropriate to better linearize the association between it and the candidate predictors.
+
+Thus, I plan on using the natural logarithm of `num_smoke` as the outcome in my fitted linear regression model.
+
+## My Planned Predictors (Linear Model)
+
+The candidate predictors for my linear model are `age`, which is quantitative, and `sex`, `employed`, and `rep_health`, which are categorical. 
+
+`age` is measured in years and has `r n_distinct(studysample$age)` distinct values.
+
+`sex` has two levels, Male and Female, with `r nrow(studysample |> filter(sex =="Male"))` and `r nrow(studysample |> filter(sex =="Female"))` subjects each, respectively.
+
+`employed`, representing subject employment status, has five categories, each with 45 or more observations as displayed below. Additionally, there are 11 missing values.
+
+```{r}
+describe(studysample$employed)
+```
+
+Finally, `rep_health`, representing subject self-reported overall health, has five categories, each with 156 or more observations as displayed below.
+
+```{r}
+describe(studysample$rep_health)
+```
+
+These 4 predictors are fewer than the allowed maximum of 15 computed below, taking into account the `r n_case_complete(studysample |> select(num_smoke))` observations with complete data for `num_smoke` in my `studysample` tibble.
+
+```{r}
+4 + (1299 - 100)/100
+```
+
+Regarding the expected direction of relationships between the study variables, I anticipate that smoking more cigarettes per day will be associated with higher age, with being male, with not being currently employed, and poorer self-reported overall health.
+
+# Logistic Regression Plans
+
+## My Second Research Question
+
+Keeping my study variables in mind, my second research question is as follows:
+
+Among a sample of adults aged 50 or older and their spouses/partners from the 2022 Health and Retirement Study, how effectively can we predict whether or not a subject has experienced depression in the past year using age, sex, frequency of physical activity and frequency of trouble falling asleep?
+
+## My Binary Outcome
+
+My binary outcome is `depr`, representing whether or not a subject has experienced depression in the past year. I am interested in predicting this value using established risk factors pertaining to an individual's physical and mental well-being.
+
+I have complete `depr` data for all `r nrow(studysample)` subjects in my `studysample` tibble. The table below shows the frequency of 'Yes' and 'No' values.
+
+```{r}
+studysample |> tabyl(depr)
+```
+
+## My Planned Predictors (Logistic Model)
+
+In addition to `age` and `sex`, I am using the categorical variables `phys_act` and `sleep_trbl` in my logistic model.
+
+`phys_health`, representing subject frequency of engaging in vigorous physical activity, has 5 categories, each with 58 or more observations as displayed below.
+
+```{r}
+describe(studysample$phys_act)
+```
+
+`sleep_trbl`, representing subject frequency of trouble falling asleep, has three categories, each with 337 or more observations as displayed below.
+
+```{r}
+describe(studysample$sleep_trbl)
+```
+
+As displayed above, there are 375 subjects in my smaller outcome group (responded "Yes" to having experienced depression in the past year). Thus, my 4 chosen predictors are fewer than the maximum of 6 I am allowed to have as computed below.
+
+```{r}
+4 + (375-100)/100
+```
+
+Regarding the expected direction of relationships between the study variables, I anticipate that higher rates of having experienced depression will be associated with higher age, with being female, with less frequent physical activity, and with more frequent trouble falling asleep.
+
+# Affirmation
+
+I am certain that it is completely appropriate for these data to be shared with anyone, without any conditions. There are no concerns about privacy or security.
+
+# References
+
+Health and Retirement Study, (2022 Core Early Release) public use dataset. Produced and distributed by the University of Michigan with funding from the National Institute on Aging (grant number NIA U01AG009740). Ann Arbor, MI, (2022).
+
+Health and Retirement Study. (2022). 2022 HRS Core. <https://hrsdata.isr.umich.edu/data-products/2022-hrs-core>
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

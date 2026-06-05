@@ -1,0 +1,14 @@
+"0","model_parameters(fit_q4, pretty_names = FALSE, ci = 0.90, digits = 3, exponentiate = TRUE)"
+"1","Parameter    | Coefficient |    SE
+----------------------------------
+treatmentOld |       0.840 | 0.270
+
+Parameter    |         90% CI |      z |     p
+----------------------------------------------
+treatmentOld | [0.496, 1.425] | -0.542 | 0.588
+"
+"2","[33m
+Uncertainty intervals (equal-tailed)
+  and p-values (two-tailed) computed using a
+  Wald z-distribution approximation.[39m
+"

@@ -1,0 +1,4 @@
+"0","glance(modelA) |>"
+"0","  select(r2 = r.squared, adjr2 = adj.r.squared, sigma, "
+"0","         AIC, BIC, nobs, df, df.residual) |>"
+"0","  kable(digits = c(3, 3, 2, 1, 1, 0, 0, 0), caption = ""Model A Fit Statistics"")"

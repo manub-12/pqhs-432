@@ -1,0 +1,210 @@
+---
+title: "432 Lab 3"
+author: "Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: lux
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor)
+library(naniar)
+library(rms)
+
+library(broom)
+library(patchwork)
+library(gt)
+library(haven)
+library(mosaic)
+library(kableExtra)
+library(car)
+library(caret)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_lucid()) 
+```
+
+## Loading the Data {.unnumbered}
+
+```{r}
+nh_1500 <- readRDS("nh_1500.Rds")
+```
+
+# Question 1
+
+## Part A
+
+First, I will create a Spearman plot to identify a potential non-linear term:
+
+```{r}
+dd <- datadist(nh_1500)
+options(datadist="dd")
+
+plot(spearman2(rbc ~ sex + race_eth + waist + pulse + smk100, data=nh_1500))
+```
+
+Looking at the plot above, `sex` has the highest adjusted squared Spearman rank correlation coefficient out of all the predictors, indicating that it has the highest potential predictive punch and should be focused on for adding a non-linear term.
+
+Since `sex` is a categorical binary variable, I will incorporate an interaction term between it and `waist`, which is quantitative and had the second highest coefficient value, to add non-linearity to my model. This term would add 1 degree of freedom to my main effects model.
+
+Now, I will fit both my original main effects model and the model with my interaction term:
+
+```{r}
+# Main effects model
+m1_main <- ols(rbc ~ sex + waist + race_eth + pulse + smk100, data=nh_1500, x = TRUE, y = TRUE)
+
+# Model with non-linear term
+m1_add <- ols(rbc ~ sex * waist + race_eth + pulse + smk100, data=nh_1500, x = TRUE, y = TRUE)
+
+# Fitting both models again with lm()
+m1_main_lm <- lm(rbc ~ sex + waist + race_eth + pulse + smk100, data=nh_1500)
+m1_add_lm <- lm(rbc ~ sex * waist + race_eth + pulse + smk100, data=nh_1500)
+```
+
+## Part B
+
+Next, I will evaluate the performance of my two models by comparing their bootstrap-validated R-square and MSE values:
+
+```{r}
+# Model validation
+set.seed(20251)
+main_val <- validate(m1_main, method="boot", B=40)
+
+set.seed(20252)
+add_val <- validate(m1_add, method="boot", B=40)
+
+# Table of corrected summary statistics
+tibble(Model=c("m1_main", "m1_add"),
+       R_Square = c(main_val["R-square","index.corrected"], add_val["R-square", "index.corrected"]),
+       MSE = c(main_val["MSE","index.corrected"], add_val["MSE", "index.corrected"])) |>
+  gt() |>
+  fmt_number(decimals=4) |>
+  tab_options(table.font.size=24) |>
+  tab_header(title="Bootstrap-Validated Model Summary Statistics")
+
+```
+
+The table above shows the bootstrap-validated R-square and MSE values for `m1_main` and `m1_add`. The lower MSE and higher R-square value (farther away from 0) for `m1_add` indicates that it better fits the data compared to `m1_main` and benefited from the addition of the non-linear term.
+
+## Part C
+
+Finally, I will display the effect summary and effect size estimates for the better-performing model, `m1_add`:
+
+```{r}
+plot(summary(m1_add, conf.int=0.90))
+title(main="Model Effect Summary", line=3)
+summary(m1_add, conf.int=0.90) |> kable(caption="Model Estimates", digits=4) 
+```
+
+The effect size estimate for the predictor `pulse`, representing pulse rate, is 0.0468 with a 90% confidence interval of (0.0225, 0.0771). This means that, for every one-unit increase in pulse rate, keeping all other variables constant, the model predicts an increase of 0.0468 cells/uL in subject red blood cell count. Additionally, because the confidence interval does not cross 0, we have indication that `pulse` has a statistically detectable positive effect on `rbc`. 
+
+# Question 2
+
+Before beginning Question 2, I realized that R coded the outcome variable `limited` such that "No" was treated as a success (performing `levels(nh_1500$limited)` resulted in the output of ["Yes" "No"]). I reordered the levels so that "Yes" was treated as a success instead, to make it easier for me to interpret the results of the logistic regression.
+
+```{r}
+nh_1500$limited <- relevel(nh_1500$limited, ref="No")
+```
+
+## Part A
+
+Now, I will fit the two logistic models to predict `limited` as specified:
+
+```{r}
+# Base 
+model2a <- glm(limited ~ health, data=nh_1500, family=binomial(link="logit"))
+
+# Expanded
+model2b <- glm(limited ~ health + wbc + waist + age, data=nh_1500, family=binomial(link="logit"))
+
+# Fitting both models again with lrm()
+model2a_lrm <- lrm(limited ~ health, data=nh_1500, x=TRUE, y=TRUE)
+model2b_lrm <- lrm(limited ~ health + wbc + waist + age, data=nh_1500, x=TRUE, y=TRUE)
+
+```
+
+Next, I will obtain the performance metrics for each model:
+
+```{r}
+model_performance(model2a)
+model_performance(model2b)
+```
+
+Looking at the tables above, the values of Tjur's R-square are 0.168 and 0.213 for `model2a` and `model2b`, respectively. By this measure, `model2b`, incorporating the additional main effects of white blood cell count, waist circumference, and age, seems to perform better with its higher R-square value (indicating better discriminative ability).
+
+## Part B
+
+Next, I will obtain the coefficients for each model, expressed as odds ratios. First, for `model2a`:
+
+```{r}
+model_parameters(model2a, exponentiate = TRUE, ci = 0.90) |>
+  select(Parameter, Coefficient, CI, CI_low, CI_high) |> 
+  rename("Odds Ratio" = Coefficient) |>
+  kable(caption="model2a Coefficient Estimates", digits=3)
+```
+
+Looking above, we can see that the odds ratio estimate for `health:Good` is 3.227 with a 90% confidence interval of (1.746, 6.679). This means that, for a subject with a self-reported health level of "Good", `model2a` estimates that their odds of being limited in the kind or amount of work they can do is 3.227 times higher than if their health level was "Excellent", keeping all other variables constant (this is because the reference level for`health` is "Excellent").
+
+As for `model2b`:
+
+```{r}
+model_parameters(model2b, exponentiate = TRUE, ci = 0.90) |>
+  select(Parameter, Coefficient, CI, CI_low, CI_high) |> 
+  rename("Odds Ratio" = Coefficient) |>
+  kable(caption="model2b Coefficient Estimates", digits=3)
+```
+
+This time, the table shows that the odds ratio estimate for `health:Good` is 2.719 with a 90% confidence interval of (1.454, 5.672). This means that `model2b` estimates the odds of a subject being limited to be 2.719 times higher if their self-reported health level was "Good" compared to if it was "Excellent", again keeping all other variables constant.
+
+The confidence intervals remaining over 1 for both model estimates indicates that there is a consistent statistically detectable effect of having good vs. excellent health being associated with increased odds of being limited, even after adjusting for white blood cell count, waist circumference, and age.
+
+## Part C
+
+Finally, I will evaluate the performance of my two models by comparing their bootstrap-validated C statistic values, which I will compute from the index-corrected Dxy (C = 0.5 + Dxy/2):
+
+```{r}
+# Model validation
+set.seed(4321)
+a_val <- validate(model2a_lrm, method="boot", B=40)
+
+set.seed(4322)
+b_val <- validate(model2b_lrm, method="boot", B=40)
+
+# Computing C statistic from Dxy
+a_c <- 0.5 + (a_val["Dxy", "index.corrected"]/2)
+b_c <- 0.5 + (b_val["Dxy", "index.corrected"]/2)
+
+# Table of corrected summary statistics
+tibble(Model=c("model2a", "model2b"),
+       C_statistic = c(a_c, b_c)) |>
+  gt() |>
+  fmt_number(decimals=3) |>
+  tab_options(table.font.size=24) |>
+  tab_header(title="Bootstrap-Validated Model Summary Statistics (Q2)")
+
+```
+
+Looking at the table above, we can see that the bootstrap-validated C statistic for `model2b`, being 0.774, is higher than `model2a`'s, which is 0.737. This indicates that `model2b` has better discriminative ability and performs better than `model2a`. 
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

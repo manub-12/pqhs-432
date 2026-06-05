@@ -1,0 +1,7 @@
+"0","data1 <- hbp3024 |>"
+"0","  select(record, practice, age, tobacco, hsgrad, income, depr_diag) |>"
+"0","  filter(practice %in% c(""Center"", ""Elm"", ""Walnut"")) |>"
+"0","  mutate(across(c(""depr_diag"",""tobacco"",""practice""), as.factor)) |>"
+"0","  mutate(across(record, as.character))"
+"0",""
+"0","data1"

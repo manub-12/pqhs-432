@@ -1,0 +1,3 @@
+"0","linear_model_predictors <- studysample |> select(age, sex, phys_act, rep_health)"
+"0",""
+"0","miss_var_summary(linear_model_predictors) |> filter(n_miss > 0)"

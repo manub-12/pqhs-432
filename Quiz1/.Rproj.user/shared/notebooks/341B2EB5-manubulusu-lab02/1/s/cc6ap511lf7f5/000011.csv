@@ -1,0 +1,3 @@
+"0","fit2 <- glm(depr_diag ~ visits_2, data = hbp3024_2, family = binomial(link = ""logit""))"
+"2","Error in eval(mf, parent.frame()) : object 'hbp3024_2' not found
+"

@@ -1,0 +1,1 @@
+"0","summary(modelA_ols, conf.int = 0.90) |> kable(digits = 3, caption = ""Model A Effect Summary (Table)"")"

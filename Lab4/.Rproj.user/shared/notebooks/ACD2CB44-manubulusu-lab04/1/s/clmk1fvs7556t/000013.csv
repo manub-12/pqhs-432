@@ -1,0 +1,4 @@
+"0","# fit4"
+"0","test_fit4 <- lm(dbp ~ age + ldl, data=hbp_train)"
+"0",""
+"0","boxCox(test_fit4)"

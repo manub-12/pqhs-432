@@ -1,0 +1,8 @@
+"0","tibble(n = nobs(fit1), "
+"0","       r2 = (summary(fit1))$r.squared, "
+"0","       RSE = (summary(fit1))$sigma) |> "
+"0","  gt() |> "
+"0","  fmt_number(columns = r2, decimals = 4) |>"
+"0","  fmt_number(columns = RSE, decimals = 2) |>"
+"0","  tab_options(table.font.size = 24) |>"
+"0","  tab_header(title = ""fit1 Metrics"")"

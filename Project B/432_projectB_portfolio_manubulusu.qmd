@@ -1,0 +1,383 @@
+---
+title: "Determinants of Substance Abuse and Long-Term Cardiovascular Health Outcomes"
+subtitle: "From the 2021-2023 NHANES"
+author: "Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: minty 
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor) 
+
+library(broom)
+library(car)
+library(caret)
+library(cobalt)
+library(conflicted)
+library(cutpointr)
+library(GGally)
+library(gt)
+library(here)
+library(knitr)
+library(MASS)
+library(mice)
+library(mosaic)
+library(naniar)
+library(nhanesA)
+library(nnet)
+library(olsrr)
+library(patchwork)
+library(pROC)
+library(rms)
+library(ROCR)
+library(rsample)
+library(scales)
+
+library(easystats)
+library(tidyverse) 
+
+conflicts_prefer(janitor::clean_names, base::sum, dplyr::filter, 
+                 dplyr::select, dplyr::summarize)
+
+theme_set(theme_bw()) 
+```
+
+# Background
+
+# Research Questions {#sec-researchq}
+
+# Data Ingest and Management
+
+## Loading the Raw Data
+
+I will first load the individual NHANES 2021-23 data sets containing my study variables:
+
+```{r}
+demo <- nhanes('DEMO_L') |>
+  tibble()  
+
+alc <- nhanes('ALQ_L') |>
+  tibble()
+
+body <- nhanes('BMX_L') |>
+  tibble()
+
+mental <- nhanes('DPQ_L') |>
+  tibble()
+
+bp <- nhanes('BPXO_L') |>
+  tibble()
+
+diabetes <- nhanes('DIQ_L') |>
+  tibble()
+
+chol <- nhanes('BPQ_L') |>
+  tibble()
+
+smoke <- nhanes('SMQ_L') |>
+  tibble()
+
+crp <- nhanes('HSCRP_L') |>
+  tibble()
+```
+
+## Cleaning the Data
+
+### Selecting Variables We'll Use
+
+Now, I will begin creating my final study tibble from the loaded data. First, I will select only my study variables from each NHANES data set:
+
+```{r}
+alc <- alc |>
+  dplyr::select(SEQN, ALQ121)
+
+body <- body |>
+  dplyr::select(SEQN, BMXBMI)
+
+bp <- bp |>
+  dplyr::select(SEQN, BPXOSY3, BPXODI3)
+
+chol <- chol |>
+  dplyr::select(SEQN, BPQ101D)
+
+crp <- crp |>
+  dplyr::select(SEQN, LBXHSCRP)
+
+demo <- demo |>
+  dplyr::select(SEQN, RIDAGEYR, RIAGENDR)
+
+diabetes <- diabetes |>
+  dplyr::select(SEQN, DIQ010)
+
+mental <- mental |>
+  dplyr::select(SEQN, DPQ020)
+
+smoke <- smoke |>
+  dplyr::select(SEQN, SMQ040)
+```
+
+Next, I will join the individual subsets together by the ID variable *SEQN* into a single unified tibble, `projB`:
+
+```{r}
+projB <- alc |>
+  inner_join(body, by="SEQN") |>
+  inner_join(bp, by="SEQN") |>
+  inner_join(chol, by="SEQN") |>
+  inner_join(crp, by="SEQN") |>
+  inner_join(demo, by="SEQN") |>
+  inner_join(diabetes, by="SEQN") |>
+  inner_join(mental, by="SEQN") |>
+  inner_join(smoke, by="SEQN")
+```
+
+### Changing Variable Names
+
+I will now start cleaning `projB`, first renaming my study variables to be more easily interpreted:
+
+```{r}
+projB <- projB |>
+  rename(
+    seqn = SEQN,
+    alc_use = ALQ121,
+    bmi = BMXBMI,
+    sbp = BPXOSY3,
+    dbp = BPXODI3,
+    chol_med = BPQ101D,
+    hscrp = LBXHSCRP,
+    age = RIDAGEYR,
+    sex = RIAGENDR,
+    diabetic = DIQ010,
+    depr_status = DPQ020,
+    smoke_freq = SMQ040
+  )
+```
+
+### Dealing with Non-Responses
+
+Next, I will convert all "Don't know" and "Refused" responses within the study variables to `NA`, so that I preserve the data's inherent missingness before sampling it:
+
+```{r}
+projB <- projB |>
+  replace_with_na(replace=list(alc_use=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(chol_med=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(diabetic=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(depr_status=c("Don't know", "Refused"))) |>
+  replace_with_na(replace=list(smoke_freq=c("Don't know", "Refused")))
+```
+
+### Sampling the Data
+
+Now, I will randomly sample 2000 observations from `projB` and save the resulting tibble as `studysample`, making sure to filter for complete cases in my outcome variables, *smoke_freq* and *hscrp*:
+
+```{r}
+set.seed(432)
+
+studysample <-projB |>
+  filter(complete.cases(smoke_freq, hscrp)) |>
+  slice_sample(n=2000)
+```
+
+### Converting Variable Types
+
+Next, I will convert my categorical outcome *smoke_freq* into an ordered factor:
+
+```{r}
+studysample <- studysample |>
+  mutate(smoke_freq = fct_relevel(smoke_freq, "Not at all",
+                                    "Some days", "Every day"),
+         smoke_freq = factor(smoke_freq, ordered = TRUE))
+
+is.ordered(studysample$smoke_freq)
+```
+
+### Working with Categorical Predictors
+
+I will then collapse and reorder the levels in the categorical predictors *alc_use* and *depr_status*, so that they are arranged from least to greatest severity/extent. Following this, I will finish tidying my data by dropping any unused levels in all of my categorical study variables:
+
+```{r}
+studysample <- studysample |>
+  
+# Managing alc_use
+  mutate(alc_use = fct_collapse(alc_use,
+                              "Very Frequent" = c("Every day",
+                                                  "Nearly every day"),
+                              "Frequent" = c("3 to 4 times a week",
+                                             "2 times a week"),
+                              "Infrequent" = c("Once a week",
+                                               "2 to 3 times a month",
+                                               "Once a month"),
+                              "Very Infrequent" = c("7 to 11 times in the last year",
+                                                    "3 to 6 times in the last year",
+                                                    "1 to 2 times in the last year"),
+                              "Never" = c("Never in the last year")),
+         alc_use = droplevels(alc_use),
+         alc_use = fct_relevel(alc_use, 
+                               "Never",
+                               "Very Infrequent",
+                               "Infrequent",
+                               "Frequent",
+                               "Very Frequent"),
+         
+# Managing depr_status
+         depr_status = droplevels(depr_status),
+         depr_status = fct_relevel(depr_status,
+                                   "Not at all",
+                                   "Several days",
+                                   "More than half the days",
+                                   "Nearly every day"),
+         
+# Dropping unused levels in remaining factors
+         chol_med = droplevels(chol_med),
+         sex = droplevels(sex),
+         diabetic = droplevels(diabetic),
+         smoke_freq = droplevels(smoke_freq))
+```
+
+## Print and Save The Final Tibble
+
+The tidied `studysample` will now serve as my final study tibble. I will first print it below:
+
+```{r}
+studysample
+```
+
+Next, I will save it in an .Rds file for future retrieval:
+
+```{r}
+write_rds(studysample, file="studysample.Rds")
+```
+
+# Code Book and Description
+
+1. **Sample Size** My complete tibble `studysample` consists of `r nrow(studysample)` subjects randomly sampled from the NHANES 2021-2023 data.
+
+2. **Missingness** Out of the `r nrow(studysample)` subjects in my sample, `r n_case_complete(studysample |> select(id, sex, age, rep_health, sleep_trbl, phys_act, depr, employed, sbp))` have complete data on all variables listed below.
+
+3. **Outcomes**
+
+4. **Predictors**
+
+5. **Additional Variables**
+
+| Variable | Role | Type | Description |
+|-----------------:|:----------------:|:----------------:|:-----------------|
+|||||
+
+## Defining the Variables
+
+## Numerical Description
+
+# Analysis 1
+
+To answer my first research question (see @sec-researchq), I will fit a regression model to predict the multi-categorical outcome *smoke_freq*.
+
+## Managing Data for Analysis 1
+
+Before beginning my analyses, I will examine the missingness in my data:
+
+```{r}
+miss_var_summary(studysample)
+```
+
+The table above shows missing values in several candidate predictors, for upwards of 17.6% of the subjects in my sample. I will assume this data is **missing at random (MAR)** and perform a single imputation to account for it:
+
+```{r}
+studysample_i <-
+  mice(studysample, m = 1, seed = 4321, print = FALSE) |>
+  complete() |> tibble()
+
+```
+
+I will use the singly-imputed data set `studysample_i` in all remaining analyses for this study. 
+
+## Outcome and Predictor Details (Analysis 1)'
+
+
+
+### My Outcome (Analysis 1)
+
+My multi-categorical outcome is *smoke_freq*, describing how often each subject smokes cigarettes. I am interested in predicting this outcome using possible risk factors for smoking behavior.
+
+I have complete data for `r n_case_complete(studysample |> select(smoke_freq))` out of `r nrow(studysample)` subjects in my original `studysample` (and thus my imputed `studysample_i`) tibble. The graph below shows the frequency of each level:
+
+```{r}
+ggplot(studysample_i, aes(x = smoke_freq, fill = smoke_freq)) + 
+    geom_bar(aes(y = (..count..)/sum(..count..)), col = "black") +
+    geom_text(aes(y = (..count..)/sum(..count..), 
+                  label = scales::percent((..count..) / 
+                                        sum(..count..))),
+              stat = "count", vjust = 1.5, 
+              color = "black", size = 5) +
+    scale_y_continuous(labels = scales::percent) +
+    scale_fill_brewer(palette = "GnBu") +
+    guides(fill = "none") + 
+    labs(title = "Distribution of Smoking Frequency Across Categories",
+         subtitle = "Outcome Distribution for Analysis 1",
+         x = "Frequency of Cigarette Smoking",
+         y = "Percentage")
+
+
+```
+
+The table below shows the exact subject counts for each level:
+
+```{r}
+studysample_i |> tabyl(smoke_freq) |> gt() |>
+  fmt_number(decimals = 3) |>
+  tab_header(title="Distribution of Smoking Frequency Across Categories")
+```
+
+### My Predictors (Analysis 1)
+
+The candidate predictors for my first analysis are `age` and `bmi`, which are quantitative, and `alc_use`, `depr_status`, and `sex`, which are categorical. 
+
+# Conclusions and Discussion
+
+## Answering My Research Questions 
+
+## Regression Modeling (Analysis 1)
+
+## Further Details (Analysis 1)
+
+# Analysis 2
+
+## Managing Data for Analysis 2
+
+## Outcome and Predictor Details (Analysis 2)
+
+## Regression Modeling (Analysis 2)
+
+## Further Details (Analysis 2)
+
+# References and Acknowledgments
+
+## References
+
+1. Data Source description
+2. Others, as needed.
+
+## Acknowledgments
+
+Thank anyone you should thank.
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

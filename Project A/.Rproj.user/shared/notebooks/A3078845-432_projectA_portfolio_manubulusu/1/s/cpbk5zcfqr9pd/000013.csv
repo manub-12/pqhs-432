@@ -1,0 +1,2 @@
+"0","test_model <- lm(sbp ~ age + sex + phys_act + rep_health, data=studysample)"
+"0","boxCox(test_model)"

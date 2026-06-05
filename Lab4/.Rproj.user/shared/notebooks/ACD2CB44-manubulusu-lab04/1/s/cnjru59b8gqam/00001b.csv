@@ -1,0 +1,6 @@
+"0","# Mean/SD of income for subjects within the two diagnosis groups"
+"0","hbp_1 |>"
+"0","  group_by(depr_diag) |>"
+"0","  summarise(mean_income = mean(income), sd_income = sd(income)) |>"
+"0","  gt() |> tab_options(table.font.size = 24) |>"
+"0","  fmt_number(decimals = 3) |> opt_stylize(style = 5, color = ""blue"")"

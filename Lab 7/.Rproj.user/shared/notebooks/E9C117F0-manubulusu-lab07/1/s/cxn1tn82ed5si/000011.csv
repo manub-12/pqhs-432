@@ -1,0 +1,5 @@
+"0","tidy(mod3b, exponentiate = TRUE, conf.int = TRUE, conf.level = 0.90) |>"
+"0","  gt() |>"
+"0","  fmt_number(columns = estimate:conf.high, decimals = 3) |>"
+"0","  tab_options(table.font.size = 15) |>"
+"0","  tab_header(title = ""mod3b - Exponentiated Coefficient Estimates"")"

@@ -1,0 +1,3 @@
+"0","studysample_i |> tabyl(smoke_freq) |> gt() |>"
+"0","  fmt_number(decimals = 3) |>"
+"0","  tab_header(title=""Distribution of Smoking Frequency Across Categories"")"

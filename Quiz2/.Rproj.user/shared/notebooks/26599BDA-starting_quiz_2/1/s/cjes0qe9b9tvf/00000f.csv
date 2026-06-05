@@ -1,0 +1,6 @@
+"0","options(contrasts = c(""contr.treatment"", ""contr.poly""))"
+"0","m15_1 <- multinom(genre ~ 1, data = data4, trace = FALSE)"
+"0","m15_E <- multinom(genre ~ energy, data = data4, trace = FALSE)"
+"0","m15_M <- multinom(genre ~ mode, data = data4, trace = FALSE)"
+"0","m15_EM <- multinom(genre ~ energy + mode, data = data4, trace = FALSE)"
+"0","m15_SAT <- multinom(genre ~ energy * mode, data = data4, trace = FALSE)"

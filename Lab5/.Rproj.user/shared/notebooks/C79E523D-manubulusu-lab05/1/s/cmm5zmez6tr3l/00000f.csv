@@ -1,0 +1,2 @@
+"0","nh3143 <- nh3143 |>"
+"0","  mutate(across(c(""smk100"", ""health""), as.factor))"

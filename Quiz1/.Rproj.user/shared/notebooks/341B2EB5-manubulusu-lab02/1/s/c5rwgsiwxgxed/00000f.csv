@@ -1,0 +1,2 @@
+"0","hbp3024_1 <- hbp3024_1 |>"
+"0","  mutate(sbp_tr = 100*log(sbp))"

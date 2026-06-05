@@ -1,0 +1,1167 @@
+---
+title: "Risk Factors for Hypertension and Depression Among Older Adults"
+subtitle: "Using the 2022 Health and Retirement Study"
+author: "Manu Bulusu"
+format: 
+  pdf:
+    toc: true
+    documentclass: scrartcl
+    papersize: letter
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: pygments
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor) 
+library(naniar)
+
+library(broom)
+library(car)
+library(caret)
+library(GGally)
+library(gt)
+library(gtsummary)
+library(haven)
+library(knitr)
+library(mice)
+library(mosaic)
+library(patchwork)
+library(pROC)
+library(rsample)
+library(rms)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_bw()) 
+```
+
+# Data Source
+
+This project utilizes the 2022 Health and Retirement Study (HRS) Core data set (zip file found here, log-in required: <https://hrsdata.isr.umich.edu/data-products/2022-hrs-core>).
+
+This data set is an early release of the HRS, sponsored by the NIA and conducted by the University of Michigan, consisting of information regarding the economic, health, marital, and family status of older American residents and their spouses/partners.
+
+I chose to use the respondent-level data from the named Preload (h22pr_r), Coverscreen (h22a_r), Physical Health (h22c_r), Employment (h22j_r) and Physical Measures (h22i_r) files. These files were obtained in .sas7bdat format from the 'h22sas' folder inside the provided zip file.
+
+# The Subjects
+
+The HRS data sets contain information on 15856 subjects obtained via face-face, telephone, or web-administered surveys. The study population consists of American residents over age 50 and their spouses/partners. My final study sample consisted of 1925 randomly-selected subjects.
+
+# Loading and Tidying the Data
+
+## Loading the Raw Data
+
+The code below uses the `read_sas` function to output raw R tibbles from each of the .sas7bdat files containing the data of interest:
+
+```{r}
+preload <- read_sas('h22pr_r.sas7bdat')
+coverscreen <- read_sas('h22a_r.sas7bdat')
+phys_health <- read_sas('h22c_r.sas7bdat')
+employment <- read_sas('h22j_r.sas7bdat')
+phys_measure <- read_sas('h22i_r.sas7bdat')
+```
+
+## Cleaning the Data
+
+### Selecting Variables We'll Use
+
+Several ID variables are implemented in various combinations within the HRS data to identify individual records in each data set. Within the respondent-level data that I chose for this study, each observation was distinguished by two variables: `HHID`, which uniquely identifies each sample household, and `PN`, which uniquely identifies each respondent within each household. To create a single-variable identifier for each respondent, I simply appended `PN` to `HHID` within each tibble.
+
+I then selected for my variables of interest within each tibble before joining them all together into `studydata` using my new ID variable:
+
+```{r}
+# Creating ID variable
+preload <- preload |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SX060_R)
+
+coverscreen <- coverscreen |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SA019)
+
+phys_health <- phys_health |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SC001, SC083, SC223, SC150)
+
+employment <- employment |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SJ005M1)
+
+phys_measure <- phys_measure |>
+  mutate(ID = paste0(HHID, PN)) |>
+  select(ID, SI869)
+
+# Joining data together
+studydata <- preload |>
+  inner_join(coverscreen, by="ID") |>
+  inner_join(phys_health, by="ID") |>
+  inner_join(employment, by="ID") |>
+  inner_join(phys_measure, by="ID")
+  
+```
+
+### Changing Variable Names
+
+Next, I renamed my study variables to make them easier to identify and interpret.
+
+For analysis, I had chosen the following quantitative variables:
+
+- `age`: respondent's age in years
+- `sbp`: respondent's systolic blood pressure
+
+And the following categorical variables:
+
+- `sex`: sex of the respondent 
+- `rep_health`: respondent's self-reported health
+- `sleep_trbl`: respondent's frequency of trouble falling asleep
+- `phys_act`: respondent's frequency of vigorous physical activity
+- `employed`: respondent's current employment status
+- `depr`: did respondent feel depressed in past year 
+
+```{r}
+studydata <- studydata |>
+  rename(sex = SX060_R,
+         age = SA019,
+         rep_health = SC001,
+         sleep_trbl = SC083,
+         phys_act = SC223,
+         depr = SC150,
+         employed = SJ005M1,
+         sbp = SI869
+         ) |>
+  janitor::clean_names()
+  
+```
+
+### Sampling the Data
+
+Next, I took a random sample of 2000 observations from my combined `studydata` tibble. Before doing so, I made sure to filter the data for complete cases on my chosen outcome variables - `sbp` and `depr`. The resulting final study tibble would be named `studysample`:
+
+```{r}
+set.seed(11)
+studysample <- studydata |>
+  filter(complete.cases(sbp, depr)) |>
+  slice_sample(n=2000)
+```
+
+### Converting Variable Types
+
+Now, I needed to convert my categorical variables to factors to ensure that they were properly labelled and would function as intended in my regression models. I did this for the `sex`, `rep_health`, `sleep_trbl`, `phys_act`, `depr` and `employed` variables.
+
+For `rep_health`, `sleep_trbl`, `phys_act`, `depr` and `employed`, I removed the "Don't Know" and "Refused" answers, as well as another option representing a non-response for a web-administered survey. The former two answers were also present in the quantitative variable `sbp` as numeric values, so I removed them there as well along with a third response indicating equipment failure when performing the measurement.
+
+Additionally, for `sbp` I noticed that an observation with a value of 0 was present in the data. The HRS codebook did not indicate whether this was a response representing a certain occurrence during data collection, and since a value of 0 mmHg would certainly be an anomalous value for a blood pressure reading, I removed this observation from the data.
+
+Next, for `depr`, I combined two answers into a single category. In the original HRS survey, the question corresponding to this variable asked, "Have you felt depressed in the past year for two or more weeks in a row?". I wanted the outcome of my analysis to be whether or not the respondent had recently experienced depression, so I combined "Yes" and "Did not feel depressed because of anti-depressant medication" into a single "Yes" category. I felt this was justified since the latter answer entails that the respondent had experienced symptoms of depression not long before they started taking medication for it.
+
+Finally, for `employed` I removed the "Other" category and combined the responses answering "Unemployed and looking for work" and "Temporarily laid off" into a single Unemployed category to indicate that the respondent was not currently working.
+
+The following code accomplishes the aforementioned changes:
+
+```{r}
+studysample <- studysample |>
+  
+# Filtering out unwanted outcomes
+  filter((!(rep_health %in% c(-8, 8, 9)) | is.na(rep_health))) |>
+  filter((!(sleep_trbl %in% c(-8, 8, 9)) | is.na(sleep_trbl))) |>
+  filter((!(phys_act %in% c(-8, 8, 9)) | is.na(phys_act))) |>
+  filter((!(depr %in% c(-8, 8, 9)) | is.na(depr))) |>
+  filter((!(employed %in% c(3, 7, 8, 98, 99)) | is.na(employed))) |>
+  filter((!(sbp %in% c(0, 993, 998, 999)) | is.na(sbp))) |>
+  
+# Converting categorical variables to factors
+  mutate(across(c('sex', 'rep_health', 'sleep_trbl', 'phys_act', 'depr', 'employed'), as.factor)) |>
+  droplevels() |>
+  mutate(sex=recode_factor(sex,
+                        '1' = 'Male',
+                        '2' = 'Female')) |>
+  mutate(rep_health=recode_factor(rep_health,
+                        '1' = 'Excellent',
+                        '2' = 'Very Good',
+                        '3' = 'Good',
+                        '4' = 'Fair',
+                        '5' = 'Poor')) |>
+  mutate(sleep_trbl=recode_factor(sleep_trbl,
+                        '1' = 'Most Of Time',
+                        '2' = 'Sometimes',
+                        '3' = 'Almost Never')) |>
+  mutate(phys_act=recode_factor(phys_act,
+                        '1' = '2+ Weekly',
+                        '2' = '1 Weekly',
+                        '3' = '1-3 Monthly',
+                        '4' = 'Almost Never',
+                        '7' = 'Daily')) |>
+  mutate(depr=recode_factor(depr,
+                        '1' = "Yes",
+                        '3' = "Yes",
+                        '5' = "No")) |>
+  mutate(employed=recode_factor(employed,
+                        '1' = "Employed",
+                        '2' = "Unemployed",
+                        '3' = "Unemployed",
+                        '4' = "Disabled",
+                        '5' = "Retired",
+                        '6' = "Homemaker"
+                        )) |>
+  
+# Removing labels using this function since zap_labels() was not able to
+  labelled::remove_labels()
+```
+
+# The Tidy Tibble
+
+## Listing the Tibble {#sec-finaltbl}
+
+My final study tibble, `studysample`, is displayed below:
+
+```{r}
+studysample
+```
+
+## Size and Identifiers
+
+As shown in the output for @sec-finaltbl, `studysample` contains `r nrow(studysample)` observations and 8 study variables, along with the 9th ID variable. The code below displays that the number of unique values represented by this ID variable, `id`, is equal to the number of observations in the data:
+
+```{r}
+n_distinct(studysample$id)
+```
+
+## Save The Tibble
+
+I will now save `studysample` to an .Rds file for easy retrieval:
+
+```{r}
+write_rds(studysample, file="studysample.Rds")
+```
+
+# The Code Book
+
+1.  **Sample Size:** My complete tibble `studysample` consists of `r nrow(studysample)` subjects randomly sampled from the HRS 2022 core data set.
+
+2.  **Missingness:** Out of the `r nrow(studysample)` subjects in my sample, `r n_case_complete(studysample |> select(id, sex, age, rep_health, sleep_trbl, phys_act, depr, employed, sbp))` have complete data on all variables listed below.
+
+3.  **Outcomes:** For my analysis, the outcomes I chose are the quantitative variable `sbp`, which represents the respondent's measured systolic blood pressure at the time of survey, and the binary categorical variable `depr`, which answers whether or not the subject has recently experienced depression.
+
+4.  **Predictors:** Both of my models include `age` and `sex` as candidate predictors. Additionally, my linear model includes `phys_act` and `rep_health`, while my logistic model includes `sleep_trbl` and `employed` as predictors.
+
+5.  **Additional Variables:** In addition to my predictor/outcome variables, my tibble contains the subject-identifying variable `id`.
+
+| Variable | Role | Type | Description |
+|-----------------:|:----------------:|:----------------:|:-----------------|
+| `id` | identifier | \- | Subject identifying code created from HRS household ID (HHID) and person number (PN) |
+| `sex` | predictor | categorical | Respondent sex - (Male or Female) |
+| `age` | predictor | quantitative | Respondent age - (years) |
+| `rep_health` | predictor | categorical | Self-reported health level of respondent - (5 categories: Poor, Fair, Good, Very Good, Excellent) |
+| `sleep_trbl` | predictor | categorical | How often respondent has trouble falling asleep? - (3 categories: Almost Never, Sometimes, Most of the Time) |
+| `phys_act` | predictor | categorical | How often respondent participates in vigorous physical activity? - (5 categories: Daily, Twice/Week, Once/Week, 1-3x/Month, Almost Never) |
+| `depr` | outcome | categorical | Respondent experienced depression in past year? - (Yes or No) |
+| `employed` | predictor | categorical | Employment status of respondent - (5 categories: Employed, Unemployed, Disabled, Retired, Homemaker) |
+| `sbp` | outcome | quantitative | Systolic blood pressure of respondent - (mmHg) |
+
+## Numerical Description
+
+Numerical description for the `studysample` codebook using the `data_codebook` function:
+
+```{r}
+data_codebook(studysample)
+```
+
+# Linear Regression Plans
+
+## My First Research Question
+
+Keeping my study variables in mind, my first research question is as follows:
+
+Among a sample of adults aged 50 or older and their spouses/partners from the 2022 Health and Retirement Study, how effectively can we predict systolic blood pressure using age, sex, employment status, and self-reported overall health?
+
+## My Quantitative Outcome {#sec-quantout}
+
+My quantitative outcome is `sbp`, representing the systolic blood pressure of the respondent measured at time of survey. I am interested in predicting this value using known determinants of hypertension in adults.
+
+I have complete outcome data for all `r n_case_complete(studysample |> select(sbp))` subjects in my `studysample` tibble. This data includes `r n_distinct(studysample$sbp)` different values ranging from 74 to 206 mmHg (see @sec-quantnumsum).
+
+I will now produce a graphical summary of `sbp`:
+
+```{r}
+p1 <- ggplot(studysample, aes(sample = sbp)) +
+  geom_qq(col = "dodgerblue") + geom_qq_line(col = "red") + 
+  labs(title = "Normal Q-Q plot of Systolic \n Blood Pressure", x = "",
+       y = "Systolic Blood Pressure (mmHg)")
+
+p2 <- ggplot(studysample, aes(x = sbp)) +
+  geom_histogram(binwidth = 5, col = "white", fill = "dodgerblue") +
+  labs(title = "Histogram of Systolic \n Blood Pressure", x = "Systolic Blood Pressure (mmHg)")
+
+p1 + p2
+```
+
+According to the histogram and Q-Q plot above, the distribution of systolic blood pressure appears to be slightly skewed right. 
+
+### Numerical Summary of my Quantitative Outcome {#sec-quantnumsum}
+
+Here are some additional numerical summaries of `sbp`:
+
+```{r}
+Hmisc::describe(studysample$sbp)
+```
+
+Firstly, the output above shows that there are 0 missing values for `sbp` in `studysample`, and `r n_distinct(studysample$sbp)` distinct values ranging from 74 to 206 mmHg, with a median of 126.5 and mean 0f 127.5 mmHg.
+
+```{r}
+mosaic::favstats(studysample$sbp)
+```
+
+Next, the table above shows that the standard deviation of `sbp` is ~18.978 mmHg.
+
+```{r}
+studysample |> tabyl(sbp) |> adorn_pct_formatting() |> arrange(desc(n)) |> head(5)
+```
+
+Finally, the `tabyl()` results above display the 5 most common `sbp` values, and confirm that none exceed more than 10% of the observations in `studysample`. The most common value is 117 mmHg, occurring in 2.6% of my subjects.
+
+### Transforming my Quantitative Outcome {#sec-quanttransform}
+
+I will now explore if there is a natural transformation for `sbp` to better linearize the association between it and my planned predictors:
+
+```{r}
+test_model <- lm(sbp ~ age + sex + phys_act + rep_health, data=studysample)
+boxCox(test_model)
+powerTransform(test_model)
+```
+
+The Box-Cox plot and estimated transformation parameter above, being nearest to 0, suggest that a log transformation would be appropriate. Thus, I will use the natural logarithm of `sbp` as the outcome in my fitted linear regression models.
+
+## My Planned Predictors (Linear Model) {#sec-linpredict}
+
+The candidate predictors for my linear model are `age`, which is quantitative, and `sex`, `phys_act`, and `rep_health`, which are categorical. 
+
+`age` is measured in years and has `r n_distinct(studysample$age)` distinct values.
+
+`sex` has two levels, Male and Female, with `r nrow(studysample |> filter(sex =="Male"))` and `r nrow(studysample |> filter(sex =="Female"))` subjects each, respectively.
+
+`phys_act`, representing the frequency with which the subject engages in vigorous physical activity, has five categories, each with at least 88 observations as displayed in the output below.
+
+```{r}
+describe(studysample$phys_act)
+```
+
+Finally, `rep_health`, representing subject self-reported overall health, has five categories, each with 139 or more observations as displayed in the output below.
+
+```{r}
+describe(studysample$rep_health)
+```
+
+These 4 predictors are fewer than the allowed maximum of 22 computed below, taking into account the `r n_case_complete(studysample |> select(sbp))` observations with complete data for `sbp` in my `studysample` tibble.
+
+```{r}
+4 + (n_case_complete(studysample |> select(sbp)) - 100)/100
+```
+
+### Anticipated Direction of Effects
+
+I anticipate that higher systolic blood pressure will be associated with higher age, being female, engaging in vigorous physical activity less frequently, and having poorer self-reported overall health.
+
+### Missingness Summary {#sec-linmiss}
+
+Here is a report on missingness in my linear predictors:
+
+```{r}
+linear_model_predictors <- studysample |> select(age, sex, phys_act, rep_health)
+
+miss_var_summary(linear_model_predictors) |> filter(n_miss > 0)
+miss_case_table(linear_model_predictors)
+```
+
+I have complete data for all of the linear model predictors in `r n_case_complete(linear_model_predictors)` (100%) of the `r nrow(studysample)` rows in my data.
+
+# Logistic Regression Plans
+
+## My Second Research Question
+
+Keeping my study variables in mind, my second research question is as follows:
+
+Among a sample of adults aged 50 or older and their spouses/partners from the 2022 Health and Retirement Study, how effectively can we predict whether or not a subject has experienced depression in the past year using age, sex, employment status and frequency of trouble falling asleep?
+
+## My Binary Outcome
+
+My binary outcome is `depr`, representing whether or not a subject has experienced depression in the past year as reported in the survey. I am interested in predicting this outcome using a mix of physical, socioeconomic, and behavioral factors that could influence an individual's physical and mental well-being.
+
+I have complete `depr` data for all `r n_case_complete(studysample |> select(depr))` subjects in my `studysample` tibble. The table below shows the frequency of 'Yes' and 'No' values:
+
+```{r}
+studysample |> tabyl(depr)
+```
+
+## My Planned Predictors (Logistic Model)
+
+In addition to `age` and `sex` (see @sec-linpredict), I am using the categorical variables `employed` and `sleep_trbl` in my logistic model.
+
+`employed`, representing subject employment status at time of survey, has five categories, each with 34 or more observations as displayed below.
+
+```{r}
+describe(studysample$employed)
+```
+
+`sleep_trbl`, representing subject frequency of trouble falling asleep, has three categories, each with 358 or more observations as displayed below.
+
+```{r}
+describe(studysample$sleep_trbl)
+```
+
+There are `r nrow(studysample |> filter(depr =="Yes"))` subjects in my smaller outcome group (responded "Yes" to having experienced depression in the past year). Thus, my 4 chosen predictors are fewer than the maximum of 6 I am allowed to have, as computed below:
+
+```{r}
+4 + (nrow(studysample |> filter(depr =="Yes"))-100)/100
+```
+
+### Anticipated Direction of Effects
+
+I anticipate that higher rates of having experienced depression will be associated with higher age, with being female, with either being unemployed or unable to work due to disability, and with more frequent trouble falling asleep.
+
+### Missingness Summary {#sec-logmiss}
+
+Here is a report on missingness in my logistic predictors:
+
+```{r}
+logistic_model_predictors <- studysample|> select(sex, age, employed, sleep_trbl)
+
+miss_var_summary(logistic_model_predictors) |> filter(n_miss > 0)
+miss_case_table(logistic_model_predictors)
+```
+
+- I have complete data for all of the logistic model predictors in `r n_case_complete(logistic_model_predictors)` (99.7%) of the `r nrow(studysample)` rows in my data.
+- I am missing 6 values (0.3%) for the variable `employed`.
+
+# Linear Regression Analyses
+
+## Missingness
+
+Referencing @sec-linmiss, there are no missing values in my linear regression data, so I will proceed with my analyses as planned.
+
+## Outcome Transformation
+
+I decided to use a log transformation for my outcome `sbp` based on my Box-Cox assessment (see @sec-quanttransform).
+
+I will now produce a graphical summary of the natural log of `sbp`, which will be saved in `studysample` as the new variable `log_sbp`:
+
+```{r}
+#| message: false
+studysample <- studysample |>
+  mutate(log_sbp = log(sbp))
+
+p1 <- ggplot(studysample, aes(sample = log_sbp)) +
+  geom_qq(col = "dodgerblue") + geom_qq_line(col = "red") + 
+  labs(title = "Normal Q-Q plot of log_sbp", x = "",
+       y = "Ln of Systolic Blood Pressure (mmHg)")
+
+p2 <- ggplot(studysample, aes(x = log_sbp)) +
+  geom_histogram(col = "white", fill = "dodgerblue") +
+  labs(title = "Histogram of log_sbp", x = "Ln of Systolic Blood Pressure (mmHg)")
+
+p1 + p2
+```
+
+Based on the graphs above, it is apparent that `log_sbp` follows a normal distribution more closely compared to `sbp` (see @sec-quantout).
+
+## Scatterplot Matrix and Collinearity
+
+Here is a scatterplot matrix of the transformed outcome `log_sbp` and my chosen linear predictors:
+
+```{r}
+#| message: false
+ggpairs(studysample, columns=c("age", "sex", "phys_act", "rep_health", "log_sbp"))
+```
+
+I will additionally estimate the variance inflation factors (VIF) for my predictors to evaluate potential collinearity between them:
+
+```{r}
+car::vif(lm(log_sbp ~ age + sex + phys_act + rep_health, data=studysample))
+```
+
+With none of the generalized VIF values exceeding 10 or even 5, there seems to be no meaningful problems with high multicollinearity between my predictors, so I will proceed with my analyses as planned.
+
+## Model A
+
+### Fitting Model A
+
+First, I will fit my main effects model, `modelA`, using `lm()` to predict `log_sbp` based on `age`, `sex`, `phys_act` and `rep_health`:
+
+```{r}
+modelA <- lm(log_sbp ~ age + sex + phys_act + rep_health, data = studysample)
+```
+
+I will also fit the model using `ols()` for later use:
+
+```{r}
+dd <- datadist(studysample)
+options(datadist = "dd")
+
+modelA_ols <- ols(log_sbp ~ age + sex + phys_act + rep_health, data = studysample, x = TRUE, y = TRUE)
+```
+
+### Tidied Coefficient Estimates (Model A)
+
+Here are the tidied estimates of the regression coefficients for `modelA` with a 90% confidence interval:
+
+```{r}
+tidy(modelA, conf.int = TRUE, conf.level = 0.90) |>
+  select(term, estimate, se = std.error, low90 = conf.low, 
+         high90 = conf.high, p = p.value) |>
+  kable(digits = 3, caption = "Model A Coefficient Estimates")
+```
+
+### Effects Plot for Model A
+
+I will also examine the model effects from the `ols()` fit with a plot and associated table:
+
+```{r}
+plot(summary(modelA_ols, conf.int = 0.90))
+title(main="Model A Effect Summary (Plot)", line=3)
+```
+
+```{r}
+summary(modelA_ols, conf.int = 0.90) |> kable(digits = 3, caption = "Model A Effect Summary (Table)")
+```
+
+### Summarizing Fit (Model A) {#sec-modfitA}
+
+Next, I will display the key quality of fit summaries for `modelA`.
+
+Firstly, using  `model_performance()`:
+
+```{r}
+model_performance(modelA) |> print_md(digits = 3)
+```
+
+Next, using `glance()`:
+
+```{r}
+glance(modelA) |>
+  select(r2 = r.squared, adjr2 = adj.r.squared, sigma, 
+         AIC, BIC, nobs, df, df.residual) |>
+  kable(digits = c(3, 3, 2, 1, 1, 0, 0, 0), caption = "Model A Fit Statistics")
+```
+
+### Regression Diagnostics (Model A) {#sec-modregA}
+
+Now, I will produce and examine the key diagnostic plots of the model residuals:
+
+```{r}
+#| fig-height: 9
+
+check_model(modelA, detrend = FALSE)
+```
+
+Firstly, the high degree similarity of the observed data to that generated from the posterior predictive distribution indicates that the model is a good fit to the data. 
+
+Next, looking at residuals vs. fitted values, the conditional mean does not seem to deviate much from the horizontal reference line, so there is not sufficient evidence that the assumption of linearity has been violated.
+
+Looking at the plot for homogeneity of variance, there does not seem to be unusual clustering of the points around the horizontal reference line, so there is not sufficient evidence for heteroscedasticity.
+
+As for influential observations, none of the points fall out of the bounds of Cook's distance, so it seems there are no influential points significantly affecting parameter estimates and predictions for the model.
+
+Looking at the collinearity plot, all VIF values are designated as low in the plot, indicating that there are no issues with multicollinearity between the predictors. 
+
+Finally, looking at the normality of residuals, the points largely adhere to the reference line, indicating that the assumption of normality is not violated.
+
+Overall, all 6 of these plots indicate that `modelA` does not have any clear problems with the assumptions of linearity, normality, or constant variance.
+
+## Non-Linearity {#sec-linspear}
+
+I will now produce a Spearman rho-squared plot to determine where to capture potential non-linearity in my model:
+
+```{r}
+plot(spearman2(log_sbp ~ age + sex + phys_act + rep_health, data = studysample))
+```
+
+The plot above suggests that the quantitative predictor `age` has the highest potential predictive punch, followed by the categorical predictors `sex` and `rep_health`.
+
+To capture non-linearity, I will incorporate a restricted cubic spline in `age` using 5 knots to add 3 degrees of freedom to my model. I will also incorporate an interaction term between `age` and `sex`, which will add 1 additional degree of freedom for a total of 4 spent.
+
+## Model B
+
+### Fitting Model B
+
+I will now fit my augmented model, `modelB`, incorporating the non-linear terms described in @sec-linspear:
+
+```{r}
+modelB <- lm(log_sbp ~ rcs(age, 5) + sex + age %ia% sex + phys_act + rep_health, data = studysample)
+```
+
+I will also fit the model using `ols()` for later use:
+
+```{r}
+dd <- datadist(studysample)
+options(datadist = "dd")
+
+modelB_ols <- ols(log_sbp ~ rcs(age, 5) + sex + age %ia% sex + phys_act + rep_health, data = studysample, x = TRUE, y = TRUE)
+```
+
+### Tidied Coefficient Estimates (Model B)
+
+Here are the tidied estimates of the regression coefficients for `modelB` with a 90% confidence interval:
+
+```{r}
+tidy(modelB, conf.int = TRUE, conf.level = 0.90) |>
+  select(term, estimate, se = std.error, low90 = conf.low, 
+         high90 = conf.high, p = p.value) |>
+  kable(digits = 3, caption = "Model B Coefficient Estimates")
+```
+
+### Effects Plot for Model B
+
+I will also examine the model effects from the `ols()` fit with a plot and associated table:
+
+```{r}
+plot(summary(modelB_ols, conf.int = 0.90))
+title(main="Model B Effect Summary (Plot)", line=3)
+```
+
+```{r}
+summary(modelB_ols, conf.int = 0.90) |> kable(digits = 3, caption = "Model B Effect Summary (Table)")
+```
+
+### Summarizing Fit (Model B) {#sec-modfitB}
+
+Next, I will display the key quality of fit summaries for `modelB`.
+
+Firstly, using  `model_performance()`:
+
+```{r}
+model_performance(modelB) |> print_md(digits = 3)
+```
+
+Next, using `glance()`:
+
+```{r}
+glance(modelB) |>
+  select(r2 = r.squared, adjr2 = adj.r.squared, sigma, 
+         AIC, BIC, nobs, df, df.residual) |>
+  kable(digits = c(3, 3, 2, 1, 1, 0, 0, 0), caption = "Model B Fit Statistics")
+```
+
+### Regression Diagnostics (Model B) {#sec-modregB}
+
+Now, I will produce and examine the key diagnostic plots of the residuals for `modelB`:
+
+```{r}
+#| fig-height: 9
+
+check_model(modelB, detrend = FALSE)
+```
+
+Firstly, the high degree similarity of the observed data to that generated from the posterior predictive distribution indicates that the model is a good fit to the data. 
+
+Next, looking at residuals vs. fitted values, the conditional mean does not seem to deviate much from the horizontal reference line, so there is not sufficient evidence that the assumption of linearity has been violated.
+
+Looking at the plot for homogeneity of variance, there does not seem to be overly unusual clustering of the points around the horizontal reference line, though there seems to be a high concentration of points to the left of the boundary indicated by 4.875 on the x-axis. 
+
+Looking at the collinearity plot, the VIF values for the interaction between `age` and `sex`, as well as the main effect of `sex`, have a VIF designated as high. It makes sense that there is a high degree of multicollinearity for these effects given they are incorporated in the model as an interaction.
+
+Finally, looking at the normality of residuals, the points largely adhere to the reference line, indicating that the assumption of normality is not violated.
+
+Overall, these plots indicate that `modelB` does not have any clear problems with the assumptions of linearity, normality, or constant variance, but there is more cause for concern here compared to `modelA` (see @sec-modregA). I will need to compare the other characteristics of both models (key fit summaries, validated statistics) before making a decision on which one I prefer.
+
+## Validating Models A and B
+
+I will now use the `ols()` fits of `modelA` and `modelB` to obtain the validated summary statistics for each model:
+
+```{r}
+set.seed(4321); (valA <- validate(modelA_ols))
+```
+
+```{r}
+set.seed(4322); (valB <- validate(modelB_ols))
+```
+
+### Validated $R^2$ statistics {#sec-linmodval}
+
+The table below displays the validated R-square and MSE values for both models, along with their IC statistics (see @sec-modfitA and @sec-modfitB):
+
+```{r}
+tibble(Model=c("Model A", "Model B"),
+       Validated_R_square = c(valA["R-square", "index.corrected"],
+                    valB["R-square", "index.corrected"]),
+       Validated_MSE = c(valA["MSE", "index.corrected"],
+                    valB["MSE", "index.corrected"]),
+       AIC = c(-1989, -2005.2),
+       BIC = c(-1922.3, -1916.2),
+       df = c(10, 14)) |>
+  gt() |>
+  fmt_number(decimals=4) |>
+  tab_options(table.font.size=24) |>
+  tab_header(title="Validated Model Summary Statistics")
+```
+
+## Final Linear Regression Model
+
+Firstly, looking at the table in @sec-linmodval, we can see that Model B has a slightly higher validated R-square, and slightly lower validated MSE and AIC values, which favorably compares it to Model A. On the other hand, Model A only has a slightly lower BIC favoring it. 
+
+However, I am still not a huge fan of the increased complexity of Model A and how that might affect the ease with which it could be interpreted. I will perform a likelihood ratio test between the two models for additional consideration:
+
+```{r}
+anova(modelA, modelB, test="LRT")
+```
+
+Here, the resulting p-value is less than 0.05. Without going as far to state that this conclusively determines that the increased complexity in Model B "significantly" improves its fit compared to Model A, I will merely regard this as an additional piece of information favoring Model B in addition to its slightly-improved summary statistic values. 
+
+Thus, taking everything into account, I will choose Model B as my final linear regression model.
+
+### Winning Model's Parameter Estimates
+
+Here are the parameters for the `ols()` fit of the winning model, `modelB`:
+
+```{r}
+modelB_ols
+```
+
+### Effects Plot for Winning Model {#sec-winlinfxplot}
+
+Here are the plotted effect sizes for `modelB` with a 90% confidence interval:
+
+```{r}
+plot(summary(modelB_ols, conf.int = 0.90))
+title(main="Model B Effect Summary (Plot)", line=3)
+```
+
+### Numerical Description of Effect Sizes {#sec-winlinfxtable}
+
+Here is a numerical description of the effect sizes of `modelB`:
+
+```{r}
+summary(modelB_ols, conf.int = 0.90) |> kable(digits = 3, caption = "Model B Effect Summary (Table)")
+```
+
+### Effect Size Description
+
+Referencing the table and plot outputs above (see @sec-winlinfxplot and @sec-winlinfxtable), I will now describe the effects of the predictors `age` and `sex` in `modelB`:
+
+**sex**: Because of the interaction between `sex` and `age` in the model, we need to select a value for `age` to correctly interpret the effect of `sex` on the outcome. The results for **sex - Male:Female** in the plot and table above compare Male to Female subjects requiring that `age=66` as specified in @sec-winlinfxplot. Thus, if two subjects Harry and Sally are both 66 years old, and have the same physical activity and reported health levels, but Harry is Male and Sally is Female, then `modelB` predicts that Harry will have a natural log of systolic blood pressure that is 0.038 mmHg higher (90% CI: 0.027, 0.049) than Sally's.
+
+**age**: In the same vein as the interpretation for `sex`, the results for `age` in the plot and table above compare subjects with different values for the predictor while requiring that `sex=Female`. If two subjects Sally and Bonnie are both Female, and have the same physical activity and reported health levels, but Sally is 74 and Bonnie is 59 years old, then `modelB` predicts that Sally will have a natural log of systolic blood pressure that is 0.050 mmHg higher (90% CI: 0.033, 0.067) than Bonnie's.
+
+### Prediction Plot for Winning Model
+
+I will now produce the set of prediction plots describing the impact of `modelB`'s coefficients on the outcome `log_sbp`:
+
+```{r}
+ggplot(Predict(modelB_ols))
+```
+
+### Nomogram of Winning Model {#sec-linpredicts}
+
+Next, I will create a nomogram for `modelB` and use it to determine the model's predicted value of the outcome with a new subject of interest. First, plotting the nomogram:
+
+```{r}
+plot(nomogram(modelB_ols, fun = exp, funlabel = "sbp"))
+```
+
+Looking at the nomogram above, I observed that the scale for `age` was non-monotonic from left to right when `sex=Male`. This illustrates the effect of introducing a restricted cubic spline incorporating `age` to add non-linearity to the model.
+
+Now, lets say we have a subject Harry, with the following characteristics:
+
+- 50 years old
+- Male
+- Engages in vigorous physical activity once a week
+- Reports his general health as being 'Very Good'
+
+Purely using the scales of the nomogram, I would predict his systolic blood pressure to be ~127 mmHg.
+
+### Prediction for a New Subject
+
+I will now use the `ols()` fit for `modelB` to generate the predicted outcome for the same subject Harry (see @sec-linpredicts):
+
+```{r}
+new_subject <- tibble( age = 50, sex = "Male", 
+                       phys_act = "1 Weekly", rep_health = "Very Good" ) 
+
+preds <- predict(modelB_ols, newdata = new_subject, 
+                 conf.int = 0.90, conf.type = "individual")
+
+preds
+```
+
+Exponentiating the results above yields me the estimate for the un-transformed systolic blood pressure for Harry with a 90% confidence interval as follows:
+
+```{r}
+tibble(Predictor_Values = c("age = 50, sex = Male, phys_act = 1 Weekly, rep_health = Very Good"),
+       Predicted_SBP = c("125.84 mmHg"),
+       Prediction_Interval = c("(99.27, 159.51) mmHg")) |>
+  gt() |>
+  fmt_number(decimals=2) |>
+  tab_options(table.font.size=24) |>
+  tab_header(title="Model B Prediction")
+```
+
+# Logistic Regression Analyses
+
+## Missingness
+
+Referencing @sec-logmiss, I am missing 6 values (0.3%) for the variable `employed` among my logistic predictors. To handle this, I will use a single imputation approach as follows:
+
+```{r}
+studysample_i <- 
+  mice(studysample, m=1, seed=432432, print=FALSE) |>
+  complete() |>
+  tibble()
+```
+
+```{r}
+n_miss(studysample_i)
+```
+
+## Model Y
+
+### Fitting Model Y
+
+First, I will fit my main effects model, `modelY`, to predict `depr` based on `sex`, `age`, `employed` and `sleep_trbl`:
+
+```{r}
+d <- datadist(studysample_i)
+options(datadist="d")
+
+# Fitting modelY with glm
+modelY <- glm(depr == "Yes" ~ sex + age + employed + sleep_trbl, data = studysample_i, family="binomial"(link = "logit"))
+
+# Fitting modelY with lrm
+modelY_lrm <- lrm(depr == "Yes" ~ sex + age + employed + sleep_trbl, data = studysample_i, x = TRUE, y = TRUE)
+```
+
+### Tidied Odds Ratio Estimates (Model Y)
+
+I will now display the model regression coefficients as odds ratio estimates:
+
+```{r}
+tidy(modelY, exponentiate = TRUE, conf.int = TRUE, conf.level = 0.90) |>
+    select(term, estimate, conf.low, conf.high, std.error, p.value) |>
+    kable(caption="modelY Coefficient Estimates", digits = 3)
+```
+
+### Effects Plot (Model Y)
+
+Next, I will plot the effects on the odds ratio scale for `modelY`:
+
+```{r}
+plot(summary(modelY_lrm))
+title(main="ModelY Effect Summary", line=3)
+```
+
+### Summarizing Fit (Model Y) {#sec-modfitY}
+
+I will also plot the key summary statistics for `modelY`:
+
+```{r}
+print(paste("Nagelkerke R-square:", modelY_lrm$stats[["R2"]]))
+print(paste("Area under the ROC curve:", modelY_lrm$stats[["C"]]))
+```
+
+As shown above, the Nagelkerke R-square value for `modelY` is 0.128, while the C-statistic is 0.697.
+
+I will also use `glance()` to generate additional fit statistics:
+
+```{r}
+glance(modelY) |>
+  mutate(df = nobs - df.residual - 1) |>
+  mutate(R2 = modelY_lrm$stats[["R2"]]) |>
+  mutate(C = modelY_lrm$stats[["C"]]) |>
+  select(R2, C, AIC, BIC, df, df.residual, nobs) |>
+  kable(digits = 3, caption = "Model Y Fit Statistics")
+```
+
+
+### Confusion Matrix (Model Y)
+
+Next, I will produce a confusion matrix for `modelY`.
+I will first augment my data to include the predicted probabilities of `depr == "Yes"` as predicted by `modelY`:
+
+```{r}
+resY_aug <- augment(modelY, type.predict = "response")
+```
+
+Now I will display a confusion matrix with my prediction rule as `.fitted` >= 0.5, indicating that the fitted probability needs to be greater than or equal to 0.5 to predict the value of `depr` to be "Yes":
+
+```{r}
+cm_Y <- caret::confusionMatrix(
+  data = factor(resY_aug$.fitted >= 0.5),
+  reference = factor(resY_aug$`depr == "Yes"` == 1),
+  positive = "TRUE")
+
+cm_Y
+```
+
+As shown above, the sensitivity for `modelY` is 0.111, while the specificity and positive predictive value is 0.978 and 0.553, respectively.
+
+## Non-Linearity {#sec-logspear}
+
+I will now produce a Spearman rho-squared plot to determine where to capture potential non-linearity in my model:
+
+```{r}
+plot(spearman2(depr == "Yes" ~ sex + age + employed + sleep_trbl, data = studysample_i))
+```
+
+The plot above suggests that the categorical predictor `employed` has the highest potential predictive punch, followed by the categorical predictor `sleep_trbl`.
+
+To capture non-linearity, I will incorporate an interaction term between `employed` and `sleep_trbl`, which will add 8 degrees of freedom to my model.
+
+### Fitting Model Z
+
+Now, I will fit my augmented model, `modelZ`, incorporating the non-linear terms described in @sec-logspear:
+
+```{r}
+d <- datadist(studysample_i)
+options(datadist="d")
+
+# Fitting modelZ with glm
+modelZ <- glm(depr == "Yes" ~ age + sex + employed * sleep_trbl, data = studysample_i, family="binomial"(link = "logit"))
+
+# Fitting modelZ with lrm
+modelZ_lrm <- lrm(depr == "Yes" ~ age + sex + employed * sleep_trbl, data = studysample_i, x = TRUE, y = TRUE)
+```
+
+### Tidied Odds Ratio Estimates (Model Z)
+
+I will now display the model regression coefficients for `modelZ` as odds ratio estimates:
+
+```{r}
+tidy(modelZ, exponentiate = TRUE, conf.int = TRUE, conf.level = 0.90) |>
+    select(term, estimate, conf.low, conf.high, std.error, p.value) |>
+    kable(caption="modelZ Coefficient Estimates", digits = 3)
+```
+
+### Effects Plot (Model Z)
+
+Next, I will plot the effects on the odds ratio scale for `modelZ`:
+
+```{r}
+plot(summary(modelZ_lrm))
+title(main="ModelZ Effect Summary", line=3)
+```
+
+### Summarizing Fit (Model Z)
+
+I will also plot the key summary statistics for `modelZ`:
+
+```{r}
+print(paste("Nagelkerke R-square:", modelZ_lrm$stats[["R2"]]))
+print(paste("Area under the ROC curve:", modelZ_lrm$stats[["C"]]))
+```
+
+As shown above, the Nagelkerke R-square value for `modelZ` is 0.131, while the C-statistic is 0.698.
+
+I will also use `glance()` to generate additional fit statistics:
+
+```{r}
+glance(modelZ) |>
+  mutate(df = nobs - df.residual - 1) |>
+  select(AIC, BIC, df, df.residual, nobs) |>
+  kable(digits = 1, caption = "Model Z Fit Statistics")
+```
+
+### Confusion Matrix (Model Z)
+
+Next, I will produce a confusion matrix for `modelZ`.
+
+Again, I will first augment my data to include the predicted probabilities of `depr == "Yes"` as predicted by `modelZ`:
+
+```{r}
+resZ_aug <- augment(modelZ, type.predict = "response")
+```
+
+Now I will display a confusion matrix with the same prediction rule of `.fitted` \>= 0.5, indicating that the fitted probability needs to be greater than or equal to 0.5 to predict the value of `depr` to be "Yes":
+
+```{r}
+cm_Z <- caret::confusionMatrix(
+  data = factor(resZ_aug$.fitted >= 0.5),
+  reference = factor(resZ_aug$`depr == "Yes"` == 1),
+  positive = "TRUE")
+
+cm_Z
+```
+
+As shown above, the sensitivity for `modelZ` is 0.108, the specificity is 0.980, and the positive predictive value is 0.569.
+
+## Validating Models Y and Z
+
+Now, I will validate the `lrm` fits for `modelY` and `modelZ`:
+
+```{r}
+set.seed(4323); (valY <- validate(modelY_lrm))
+```
+
+```{r}
+set.seed(4324); (valZ <- validate(modelZ_lrm))
+```
+
+### Validated $R^2$ and $C$ statistics for each model {#sec-vallogstat}
+
+The table below displays the validated statistics for both models, along with their IC values and statistics obtained from their confusion matrices:
+
+```{r}
+# Computing C statistic from Dxy
+y_c <- 0.5 + (valY["Dxy", "index.corrected"]/2)
+z_c <- 0.5 + (valZ["Dxy", "index.corrected"]/2)
+
+# Table of corrected summary statistics
+tibble(Model=c("Model Y", "Model Z"),
+       Validated_R_square = c(valY["R2", "index.corrected"],
+                    valZ["R2", "index.corrected"]),
+       Validated_C_statistic = c(y_c, z_c),
+       AIC = c(1765.2, 1778.5),
+       BIC = c(1815.3, 1873),
+       Sensitivity = c(0.111, 0.108),
+       Specificity = c(0.978, 0.980),
+       PPV = c(0.553, 0.569),
+       df = c(8, 16)) |>
+  gt() |>
+  fmt_number(decimals=3) |>
+  tab_options(table.font.size=24) |>
+  tab_header(title="Logistic Model Summary Statistics")
+```
+
+## Final Logistic Regression Model
+
+Referencing the table displayed in @sec-vallogstat, Model Y had a higher validated R-square and validated C-statistic, lower AIC and BIC, and higher sensitivity compared to Model Z. Meanwhile, Model Z had a higher specificity and positive predicted value.
+
+Many of the statistics favor Model Y, which has decreased complexity due to the lack of non-linear terms compared to Model Z. Thus, I will select it as my preferred logistic regression model.
+
+### Winning Model's Parameter Estimates
+
+Here are the parameters for the winning model, `modelY`:
+
+```{r}
+modelY_lrm
+```
+
+### Plot of Effect Sizes for Winning Model {#sec-winlogfxplot}
+
+Here are the effect sizes in the form of odds ratios for `modelY`, plotted:
+
+```{r}
+plot(summary(modelY_lrm))
+title(main="ModelY Effect Summary", line=3)
+```
+
+### Numerical Description of Effect Sizes {#sec-winlogfxtable}
+
+Here is a table containing the values of `modelY`'s term coefficients and respective effect sizes in the form of odds ratios:
+
+```{r}
+summary(modelY_lrm, conf.int=0.90) |> kable(digits=3)
+```
+
+### Effect Size Description
+
+Referencing the table and plot outputs above (see @sec-winlogfxplot and @sec-winlogfxtable), I will describe the effects of the predictors `employed` in `modelY`:
+
+**employed**: Looking at the results for **employed - Employed:Retired** in the specified sections above, if we had two subjects Harry and Clyde, who were both Male, were the same age in years, and had the same frequency of sleep troubles, but Harry was currently employed while Clyde was retired, then `modelY` would predict Harry's odds of having experienced depression in the past year to be 0.643 times the odds (90% CI: 0.476, 0.869) of Clyde's.
+
+Similarly, looking at **employed - Unemployed:Retired**, if Harry and Clyde were the same as described earlier, but this time Harry was unemployed while Clyde was retired, then `modelY` would predict Harry's odds of having experienced depression in the past year to be 3.362 times the odds (90% CI: 1.771, 6.381) of Clyde's.
+
+In the same vein, looking at **employed - Disabled:Retired**, if Harry and Clyde were the same as described earlier, but this time Harry was a homemaker while Clyde was retired, then `modelY` would predict Harry's odds of having experienced depression in the past year to be 2.652 times the odds (90% CI: 1.954, 3.600) of Clyde's.
+
+Finally, looking at **employed - Homemaker:Retired**, if Harry and Clyde were the same as described earlier, but this time Harry was unable to work due to disability while Clyde was retired, then `modelY` would predict Harry's odds of having experienced depression in the past year to be 0.890 times the odds (90% CI: 0.575, 1.377) of Clyde's.
+
+### Plot of ROC Curve for Winning Model
+
+I will now plot the ROC curve for `modelY`:
+
+```{r}
+roc.modD <- 
+    roc(studysample$depr ~ predict(modelY_lrm, type="fitted"),
+        ci = TRUE)
+
+roc.modD
+plot(roc.modD)
+```
+
+The plot above, with the indicated AUC of 0.698, indicates that `modelY` has moderate discriminative ability and is better at distinguishing between the outcome levels compared to random chance.
+
+### Validated $R^2$ and $C$ statistic for Winning Model
+
+The table below shows the validated $R^2$ and $C$ statistic values for `modelY_lrm`, with values of 0.124 and 0.694 respectively:
+
+```{r}
+tibble(R_square = c(valY["R2", "index.corrected"]),
+       C_statistic = c(y_c)) |>
+  gt() |>
+  fmt_number(decimals=3) |>
+  tab_options(table.font.size=24) |>
+  tab_header(title="Model Y - Validated Summary Statistics")
+```
+
+### Nomogram of Winning Model
+
+Now, I will create a nomogram for `modelY`:
+
+```{r}
+plot(nomogram(modelY_lrm, fun=plogis, funlabel="Pr(depr = 'Yes')"))
+```
+
+### Predictions for Two New Subjects
+
+Finally, I will use the `glm()` fit for `modelY` to make predictions for two new subjects.
+
+First, let's assume we have two subjects, Harry and Sally.
+
+-   Harry is:
+    -   Male
+    -   65 years old
+    -   Currently retired
+    -   Sometimes has trouble falling asleep
+-   Sally is:
+    -   Female
+    -   40 years old
+    -   Currently employed
+    -   Almost never has trouble falling asleep
+    
+Now, I will make the predictions: 
+
+```{r}
+new_subj <- 
+  data.frame(age = c(65,40), sex = c("Male", "Female"), 
+             employed = c("Retired", "Employed"), sleep_trbl = c("Sometimes", "Almost Never"))
+
+preds2 <- predict(modelY, newdata = new_subj, type = "response")
+
+preds2
+```
+
+As shown above:
+
+- Our prediction for Harry's probability of having experienced depression in the past year is 0.152
+- Our prediction for Sally's probability of having experienced depression in the past year is 0.176
+
+## Thoughts on Project A
+
+Regarding my thoughts on this project, I would first like to explicitly answer what was harder than expected for me. The biggest issue I faced was being adaptable to changes in my outcome/predictor variables as I completed successive sections of the project. Beforehand, I wanted to frame my analyses with a certain theme/goal, for example having the focus of my entire project be on mental health. I then used this to dictate the outcomes and predictors I selected in advance. However, going through the sections of the project, I frequently encountered errors with the requirements for the selected variables, for example ensuring that the quantitative outcome did not have more than 10% of observations with the same response, or ensuring that categorical predictors had between 3 and 6 categories with a minimum of 30 observations in each category. I experienced great resistance with adapting to these issues as I encountered them, as I had pigeonholed myself into a specific study goal and spent too much time trying to find replacement variables that would meet the theme I chose. In the future, I need to prioritize actually completing the project on time and just trying to find variables that will allow me to do so. While in an ideal world, my outcomes and predictors could be nicely framed to follow a certain theme or research interest, I need to balance this with making my selected variables work for me. 
+
+This in a way also answers the question as to what I would say the most useful thing I learned was while completing the project. The best thing I can do is ensure that my selected variables meet the specific requirements of the project rubric before beginning any analyses, and closely reading the provided requirements to achieve this, so that I don't waste precious time that I need to use to actually complete the project itself.
+
+# Affirmation
+
+I am certain that it is completely appropriate for these data to be shared with anyone, without any conditions. There are no concerns about privacy or security.
+
+# References
+
+Health and Retirement Study, (2022 Core Early Release) public use dataset. Produced and distributed by the University of Michigan with funding from the National Institute on Aging (grant number NIA U01AG009740). Ann Arbor, MI, (2022).
+
+Health and Retirement Study. (2022). 2022 HRS Core. <https://hrsdata.isr.umich.edu/data-products/2022-hrs-core>
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

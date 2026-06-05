@@ -1,0 +1,8 @@
+"0","studysample <- studysample |>"
+"0","  mutate(smoke_freq = fct_relevel(smoke_freq, ""Not at all"","
+"0","                                    ""Some days"", ""Every day""),"
+"0","         smoke_freq = factor(smoke_freq, ordered = TRUE))"
+"0",""
+"0","is.ordered(studysample$smoke_freq)"
+"1","[1] TRUE
+"

@@ -1,0 +1,20 @@
+"0","fit2 <- multinom(practice ~ insurance + s_income, data = lab7q2)"
+"1","# weights: "
+"1"," "
+"1","18"
+"1"," ("
+"1",""
+"1","10"
+"1",""
+"1"," variable)
+"
+"1","initial  value 1410.618179 
+"
+"1","iter  10 value 1109.532279
+"
+"1","iter  20 value 1087.169250
+"
+"1","final  value 1087.156386 
+"
+"1","converged
+"

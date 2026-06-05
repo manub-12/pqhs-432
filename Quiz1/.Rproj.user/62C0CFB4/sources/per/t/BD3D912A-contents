@@ -1,0 +1,311 @@
+---
+title: "Quiz1"
+format: html
+editor: visual
+---
+
+# Packages
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor)
+library(naniar)
+library(rms)
+
+library(broom)
+library(patchwork)
+library(gt)
+library(gtExtras)
+library(haven)
+library(mosaic)
+library(kableExtra)
+library(car)
+library(caret)
+library(mice)
+library(glue)
+library(cutpointr)
+library(readxl)
+library(bestglm)
+library(cobalt)
+library(GGally)
+library(tableone)
+library(rsample)
+library(MASS)
+library(pwr)
+library(leaps)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_lucid()) 
+```
+
+# 1-7
+
+```{r}
+dat_A <- read_csv("dat_A.csv", show_col_types = FALSE) |>
+mutate(across(where(is.character), as_factor)) |>
+mutate(subject_id = as.character(subject_id))
+```
+
+```{r}
+summary(dat_A)
+```
+## 1
+
+```{r}
+dat_A <- dat_A |>
+  mutate(health_status=fct_relevel(health_status,
+                                   "Excellent",
+                                   "Very Good",
+                                   "Worse"))
+  
+```
+
+## 2
+
+sdq - quantitative 
+
+
+```{r}
+fit2 <- glm(violence ~ poly(sdq, 2) + sdq %ia% adult_edu + adult_edu + race + health_status + age + sex, data=dat_A, family=binomial(link="logit"))
+```
+
+
+## 4
+
+```{r}
+fit4 <- glm(violence ~ age + sdq + health_status + sex, data=dat_A, family=binomial(link="logit"))
+```
+
+```{r}
+
+
+model_parameters(fit4, exponentiate = TRUE, ci = 0.90) 
+```
+
+## 6
+
+```{r}
+fit4_aug <- augment(fit4, type.predict = "response")
+
+opt_cut <- cutpointr(
+  data = fit4_aug, .fitted, violence, pos_class=1, neg_class=0,
+  method = maximize_metric,       
+  metric = sum_sens_spec          
+)
+
+opt_cut |> dplyr::select(direction, optimal_cutpoint, method, sum_sens_spec) |> 
+  gt() |> tab_options(table.font.size = 24) |> 
+  opt_stylize(style = 2, color = "pink")
+```
+
+```{r}
+cm1 <- confusionMatrix(data = factor(fit4_aug$.fitted >= opt_cut$optimal_cutpoint),
+          reference = factor(fit4_aug$violence == 1), positive = "TRUE")
+cm1
+```
+
+
+# 9
+
+```{r}
+power.t.test(delta=0.25, sd=1, sig.level=0.10, power=0.80)
+
+pwr.t.test(d = 0.25, power = 0.80, sig.level = 0.10, type = "two.sample")$n
+```
+
+
+# 11-15
+
+```{r}
+dat_B <- read_xlsx("dat_B.xlsx", na = c("NA", "")) |>
+mutate(across(where(is.character), as_factor)) |>
+mutate(city = as.character(city))
+```
+
+```{r}
+summary(dat_B)
+```
+
+## 11
+
+```{r}
+set.seed(4322025)
+
+q11_split <- initial_split(dat_B, prop = 175/225, strata = prop_high)
+
+q11_train <- training(q11_split)
+q11_test <- testing(q11_split)
+
+table(q11_train$prop_high) / nrow(q11_train)
+table(q11_test$prop_high) / nrow(q11_test)
+```
+
+## 14
+
+```{r}
+fit13a <- lm(viol_rate ~ coll_grad + m_income + poverty + prop_high + region + unemp, data=dat_B)
+
+fit13b <- lm(viol_rate ~ m_income + poverty + prop_high, data=dat_B)
+
+check_model(fit13a, detrend = FALSE)
+```
+
+## 15
+
+```{r}
+best_subsets <- regsubsets(viol_rate ~ coll_grad + m_income + poverty + prop_high + region + unemp, 
+                           data = dat_B, 
+                           nvmax = 6)
+
+summary_best_subsets <- summary(best_subsets)
+summary_best_subsets$cp
+```
+
+```{r}
+best_model <- which.min(summary_best_subsets$cp)  # Find the index of the best model
+summary_best_subsets$outmat[3, ]
+```
+# 17
+```{r}
+pwr::pwr.2p2n.test(h = ES.h(p1 = .15, p2 = .25), n1 = 325, n2 = 325, 
+                   sig.level = 0.05)
+
+power.prop.test(p1=.15, p2=.25, sig.level=0.05, n=325)
+```
+
+
+# 18-25
+
+## 18
+
+```{r}
+dat_C <- readRDS('dat_C.Rds')
+```
+
+```{r}
+miss_var_summary(dat_C)
+```
+
+```{r}
+n_case_complete(dat_C)/nrow(dat_C)*100
+
+```
+
+
+## 19
+
+```{r}
+dat_C_si <- mice(dat_C, m = 1, seed = 4322025, print = FALSE) |>
+  complete() |> tibble()
+```
+
+## 20
+
+```{r}
+fit20 <- lm(bmi ~ race_eth * exercise + arthritis + physhlth, data=dat_C_si)
+
+dd <- datadist(dat_C_si); options(datadist = "dd")
+fit20_ols <- ols(bmi ~ race_eth * exercise + arthritis + physhlth, data=dat_C_si, x=TRUE, y=TRUE)
+
+```
+
+```{r}
+new1 <- tibble(
+  race_eth=c("Non-Hispanic Black"),
+  exercise=c("Yes"),
+  arthritis=c("Yes"),
+  physhlth=c(4)
+)
+
+pred20 <- predict(fit20, newdata=new1, interval="prediction", level=0.9)
+
+predols <- rms::Predict(fit20_ols,
+                   race_eth="Non-Hispanic Black",
+                   exercise="Yes",
+                   arthritis="Yes",
+                   physhlth=4,
+                   conf.int=0.90,
+                   conf.type="individual")
+```
+
+```{r}
+pred20
+predols
+```
+
+## 21
+
+```{r}
+dd <- datadist(dat_C); options(datadist = "dd")
+fit21 <- ols(bmi ~ race_eth + exercise + arthritis + physhlth, data=dat_C, x=TRUE, y=TRUE)
+```
+
+```{r}
+set.seed(4322025); validate(fit21, B = 300)
+```
+
+```{r}
+fit21_lm <- lm(bmi ~ race_eth + exercise + arthritis + physhlth, data=dat_C)
+anova(fit21_lm)
+
+
+ af <- anova(fit21_lm)
+ afss <- af$"Sum Sq"
+ print(cbind(af,PctExp=afss/sum(afss)*100))
+```
+
+
+
+
+# 22
+
+```{r}
+imp_22 <- dat_C |>
+  mice(m=10, seed=4322025, print=FALSE) |>
+  with(lm(bmi ~ race_eth * exercise + arthritis + physhlth)) |>
+  pool()
+```
+
+```{r}
+tidy(imp_22, conf.int = TRUE, conf.level = 0.90) |>
+  gt() |> fmt_number(decimals = 4)
+```
+
+```{r}
+imp22 <- mice(dat_C, m=10, seed=4322025, print=FALSE)
+```
+
+```{r}
+imp_mod <- with(imp22, lm(bmi ~ race_eth * exercise + arthritis + physhlth))
+
+pool.r.squared(imp_mod)
+pool.r.squared(imp_22)
+```
+
+## 23
+
+```{r}
+dat_C_a <- dat_C |>
+  select(ID, cv_scr, sex_ori, c_assault, physhlth, bmi) |>
+  drop_na()
+```
+
+```{r}
+dd <- datadist(dat_C_a); options(datadist = "dd")
+full_model <- glm(cv_scr ~ sex_ori + c_assault + physhlth + bmi, data=dat_C_a, family=binomial(link="logit"))
+```
+
+```{r}
+fit23 <- stepAIC(full_model, direction="both", trace=FALSE)
+```
+
+```{r}
+summary(fit23)
+```
+

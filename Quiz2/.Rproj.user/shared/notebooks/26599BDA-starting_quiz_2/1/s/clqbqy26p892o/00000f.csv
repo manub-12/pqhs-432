@@ -1,0 +1,2 @@
+"0","m17_p <- glm(hosp_los ~ procs + renal + chf + vent_hrs + age,"
+"0","family = poisson(), data = data5)"

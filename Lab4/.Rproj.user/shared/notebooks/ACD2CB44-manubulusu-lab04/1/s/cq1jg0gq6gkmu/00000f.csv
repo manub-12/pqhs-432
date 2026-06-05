@@ -1,0 +1,8 @@
+"0","# Fitting my logistic model"
+"0","dd <- datadist(hbp_1)"
+"0","options(datadist=""dd"")"
+"0",""
+"0","fit1 <- glm(depr_diag ~ practice + age + tobacco + hsgrad, data=hbp_1, family=binomial(link=""logit""))"
+"0",""
+"0","# Fitting again with lrm()"
+"0","fit1_lrm <- lrm(depr_diag ~ practice + age + tobacco + hsgrad, data=hbp_1, x=TRUE, y=TRUE)"

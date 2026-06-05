@@ -1,0 +1,228 @@
+---
+title: "432 Lab 5"
+author: "Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: lux
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor)
+library(naniar)
+
+library(readxl)
+library(survey)
+library(tableone)
+library(gridExtra)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_lucid()) 
+```
+
+## Loading the Data {.unnumbered}
+
+```{r}
+hbp3024 <- read_xlsx('hbp_3024.xlsx', col_names = TRUE, na = "NA")
+nh3143 <- readRDS('nh_3143.Rds')
+```
+
+# Question 1
+
+First, I will select from `hbp3024` the variables I will display in my Table 1, and filter for subjects from the King and Elm practices:
+
+```{r}
+hbp3024_1 <- hbp3024 |>
+  filter(practice %in% c("Elm", "King")) |>
+  select(record, age, sex, practice, race, insurance, tobacco, sbp, dbp, weight, height)
+```
+
+Next, I will calculate body mass index by dividing the square of `height` from `weight` for each subject and save it as the variable `bmi`. I will then create the `bmi_category` variable and assign each subject a category based on their `bmi` value:
+
+```{r}
+hbp3024_1 <- hbp3024_1 |>
+  mutate(bmi = weight/(height^2)) |>
+  mutate(bmi_category = case_when(
+    bmi < 18.5 ~ "Underweight",
+    bmi >= 18.5 & bmi < 25 ~ "Healthy Weight",
+    bmi >= 25 & bmi < 30 ~ "Overweight",
+    bmi >= 30 ~ "Obesity"
+  ))
+```
+
+Next, I will convert the categorical variables in my data set to factors, and the `record` identifier to a character variable. I will also reorder the levels of `bmi_category` to be in ascending order by body mass index:
+
+```{r}
+hbp3024_1 <- hbp3024_1 |>
+  mutate(across(c("sex","practice", "race","insurance", "tobacco", "bmi_category"), as.factor)) |>
+  mutate(across(record, as.character)) |>
+  mutate(bmi_category = fct_relevel(bmi_category,
+                                    "Underweight", "Healthy Weight", "Overweight", "Obesity"))
+  
+```
+
+Finally, before producing my Table 1, I will examine the distributions of my quantitative variables to assess their normality:
+
+```{r}
+hbp3024_2 <- hbp3024_1 |>
+  drop_na()
+
+p1 <- ggplot(hbp3024_2, aes(x=age)) +
+  geom_histogram(binwidth = 2, fill = "red", color="black")
+
+p2 <- ggplot(hbp3024_2, aes(sample=age)) +
+  geom_qq(col = "black") + geom_qq_line(col = "red") +
+  labs(x = "", y = "age")
+
+p3 <- ggplot(hbp3024_2, aes(x=sbp)) +
+  geom_histogram(binwidth = 3, fill = "orange", color="black") 
+
+p4 <- ggplot(hbp3024_2, aes(sample=sbp)) +
+  geom_qq(col = "black") + geom_qq_line(col = "orange") +
+  labs(x = "", y = "sbp")
+
+p5 <- ggplot(hbp3024_2, aes(x=dbp)) +
+  geom_histogram(binwidth = 2, fill = "green", color="black")
+
+p6 <- ggplot(hbp3024_2, aes(sample=dbp)) +
+  geom_qq(col = "black") + geom_qq_line(col = "green") +
+  labs(x = "", y = "dbp")
+
+p7 <- ggplot(hbp3024_2, aes(x=bmi)) +
+  geom_histogram(binwidth = 2, fill = "blue", color="black")
+
+p8 <- ggplot(hbp3024_2, aes(sample=bmi)) +
+  geom_qq(col = "black") + geom_qq_line(col = "blue") +
+  labs(x = "", y = "bmi")
+
+grid.arrange(p1, p3, p5, p7, ncol=2,
+             top=textGrob("Histograms of Quantitative Variables",gp=gpar(fontsize=20,font=3)))
+
+grid.arrange(p2, p4, p6,p8, ncol=2,
+             top=textGrob("Normal Q-Q Plots of Quantitative Variables",gp=gpar(fontsize=20,font=3)))
+
+```
+
+Looking at the plots above, it appears that `age`, `bmi`, and `sbp` are not normally distributed and instead are skewed, while `dbp` has somewhat of a bell curve shape. However, the Q-Q plot for `dbp` reveals outliers that could affect its mean. Because of this, I will choose to display the medians and quartiles for all 4 of these variables in my Table 1, rather than their means/standard deviations.
+
+Now, I will build my Table 1. I will do so by specifying my variables of interest, and stratifying by practice to produce a comparison between subjects of the Elm and King practices. Additionally, I will add a footnote describing the missing data in `hbp3024_1`, as well as my rationale for displaying the median and quartiles for the quantitative variables `age`, `bmi`, `sbp`, `dbp`.
+
+```{r}
+# Building Table 1
+table1 <- CreateTableOne(data = hbp3024_1,
+                         vars = c("age", "sex", "race", "insurance", 
+                                  "tobacco", "bmi", "bmi_category", "sbp", "dbp"),
+                         factorVars = c("sex", "race", "insurance", "tobacco", "bmi_category"),
+                         strata = c("practice")
+                         )
+
+# Obtaining summary of missing values
+missing <- miss_var_summary(hbp3024_1) |>
+  filter(n_miss > 0)
+
+# Concatenating and printing everything together
+table_output <- capture.output(print(table1,
+      nonnormal = c("age", "bmi", "sbp", "dbp")))
+
+missing_strings <- apply(missing, 1, function(row) paste(row, collapse = " "))
+
+cat(paste(c("Table 1:\n", table_output, "\nMissing values:\n", "variable n_miss pct_miss", missing_strings, "\nReasons for quantitative variable displays:\n", "1) Non-normal distributions\n2) Presence of outliers"), collapse = "\n"))
+```
+
+The table above compares the data for subjects from the Elm and King practices in the `hbp_3024` data set. Among the quantitative variables, King had a higher median systolic and diastolic blood pressure, and body mass index, while Elm had a higher median age. As for the categorical variables, Elm had a higher percentage of subjects that were either male, White, covered only by Commercial or Medicare insurance, were either former or non-smokers, and were either Underweight, Healthy Weight, or Overweight. Meanwhile, King had more subjects who were non-White, obese, current smokers, and either covered only by Medicaid or uninsured.
+
+# Question 2
+
+## Part A
+
+To answer this question, I will need to examine two variables in my `nh3143` data set: `smk100` representing whether or not the subject has smoked 100 cigarettes in their life, and `health`, representing subject self-reported overall health.
+
+First, I will convert these two variables into factors: 
+
+```{r}
+nh3143 <- nh3143 |>
+  mutate(across(c("smk100", "health"), as.factor))
+```
+
+Next, I will filter the data for only subjects who responded "Yes" for the `smk100` variable:
+
+```{r}
+nh3143_a <- nh3143 |>
+  filter(smk100 == "Yes")
+```
+
+Finally, I will obtain the number and percentage of subjects with a reported health of "Excellent" or "Very Good" from my subset:
+
+```{r}
+# Obtaining number and percent of subjects
+count_a <- nrow(nh3143_a |> filter(health %in% c("Excellent", "V_Good")))
+
+percent_a <- format(round(count_a / nrow(nh3143_a) * 100, 1), nsmall=1)
+
+# Printing result
+cat(paste(c("Out of the subjects who smoked at least 100 cigarettes in their life,", percent_a, "% described their General Health as either 'Excellent' or 'Very Good'")))
+```
+
+## Part B
+
+This time, I will first create a survey design incorporating the sampling weights used in `wtint2yr` within `nh3143`:
+
+```{r}
+nh_design <-
+  svydesign(
+    id = ~ SEQN,
+    weights = ~ wtint2yr,
+    data = nh3143
+  )
+
+nh_design <- update(nh_design, one = 1)
+
+nh_design
+```
+
+Next, I will subset for only subjects who answered "Yes" to `smk100`:
+
+```{r}
+smk100_yes <- subset(nh_design, smk100=="Yes")
+```
+
+Now, I can calculate the percentage of subjects who answered "Excellent" or "Very Good" to `health`:
+
+```{r}
+svymean(~health, smk100_yes)
+```
+
+As shown above, the weighted percentages for "Excellent" and "Very Good" are 0.081750 and 0.271392, respectively. I will now add these together to get my final percentage:
+
+```{r}
+percent_b <- format(round((0.081750 + 0.271392) * 100, 1), nsmall=1)
+
+# Printing result
+cat(paste(c("Out of the subjects who smoked at least 100 cigarettes in their life,", percent_b, "% described their General Health as either 'Excellent' or 'Very Good' after accounting for the interview sampling weights")))
+```
+
+# Use of AI
+
+I used AI for guidance on how to concatenate my Table 1 and the footnotes I wanted to add to it (missing variable summary, reasons for choosing median/quartiles for quantitative variable displays), so that everything would appear as a single output in the rendered HTML. I was unaware exactly how to accomplish this, so I asked for pointers on what functions I could use.
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

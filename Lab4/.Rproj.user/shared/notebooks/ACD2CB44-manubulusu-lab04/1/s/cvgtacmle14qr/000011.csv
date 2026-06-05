@@ -1,0 +1,8 @@
+"0","hbp_q3 <- hbp_q3 |>"
+"0","  mutate(dbp_sq = sqrt(dbp))"
+"0",""
+"0","fit3_imp_ests <-"
+"0","  mice(hbp_q3, m=20, seed = 20254323, print=FALSE) |>"
+"0","  with(lm(dbp_sq ~ age + ldl + tobacco + insurance + betab)) |>"
+"0","  pool()"
+"2","Warning: Number of logged events: 1"

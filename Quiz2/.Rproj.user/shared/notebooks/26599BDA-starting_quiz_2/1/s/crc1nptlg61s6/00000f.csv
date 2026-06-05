@@ -1,0 +1,13 @@
+"0","compare_performance(m10a, m10b)"
+"1","[34m# Comparison of Model Performance Indices[39m
+
+Name |    Model |  AIC (weights) | AICc (weights)
+-------------------------------------------------
+m10a |     polr | 1623.1 (0.831) | 1623.4 (0.873)
+m10b | multinom | 1626.3 (0.169) | 1627.3 (0.127)
+
+Name |  BIC (weights) |  RMSE | Sigma | Nagelkerke's R2 |    R2 | R2 (adj.)
+---------------------------------------------------------------------------
+m10a | 1675.9 (>.999) | 1.501 | 1.343 |           0.202 |       |          
+m10b | 1722.3 (<.001) | 0.419 | 1.345 |                 | 0.105 |     0.104
+"

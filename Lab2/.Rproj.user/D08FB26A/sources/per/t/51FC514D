@@ -1,0 +1,28 @@
+{
+    "id": "51FC514D",
+    "path": null,
+    "project_path": null,
+    "type": "object_explorer",
+    "hash": "0",
+    "contents": "",
+    "dirty": false,
+    "created": 1738132885815.0,
+    "source_on_save": false,
+    "relative_order": 3,
+    "properties": {
+        "id": "4f43595d9c73429fb13a054920ff1bbf",
+        "name": "hello2",
+        "title": "hello2",
+        "language": "R",
+        "source_window_id": "",
+        "Source": "Source"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 19140693556527151,
+    "encoding": "",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1738132885815,
+    "read_only": false,
+    "read_only_alternatives": []
+}

@@ -1,0 +1,2 @@
+"0","plot(rootogram(mod1, plot = FALSE), xlim = c(0, 30),"
+"0","     main = ""Rootogram for mod1"")"

@@ -1,0 +1,7 @@
+"0","hbp3024 |>"
+"0","  group_by(practice) |>"
+"0","  summarize(mean.visits = mean(visits_2)) |>"
+"0","  arrange(desc(mean.visits)) |>"
+"0","  gt() |> "
+"0","  tab_options(table.font.size = 24) |>"
+"0","  tab_header(title = ""Mean # Of Visits in Past 2 Years"")"

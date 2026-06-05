@@ -1,0 +1,6 @@
+"0","data3 <- read_excel(here(""data/data3.xlsx""), na = c("""", ""NA"")) |>"
+"0","  clean_names() |>"
+"0","  mutate(across(where(is.character), as_factor)) |>"
+"0","  mutate(educ = fct_relevel(educ, ""1_Elem"", ""2_HS_GED"", ""3_College"", "
+"0","                            ""4_GradDeg"")) |>"
+"0","  mutate(subject = as.character(subject))"

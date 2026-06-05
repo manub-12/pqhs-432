@@ -1,0 +1,4 @@
+"0","lab7q2 <- hbp_3024 |>"
+"0","  filter(practice %in% c(""Center"", ""King"", ""Plympton"")) |>"
+"0","  filter(complete.cases(income, insurance, practice)) |>"
+"0","  mutate(s_income = c(scale(income, center = TRUE, scale = TRUE)))"

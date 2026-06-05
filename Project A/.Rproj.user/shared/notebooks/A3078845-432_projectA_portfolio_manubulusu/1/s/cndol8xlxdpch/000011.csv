@@ -1,0 +1,5 @@
+"0","studysample_i <- "
+"0","  mice(studysample, m=1, seed=432432, print=FALSE) |>"
+"0","  complete() |>"
+"0","  tibble()"
+"2","Warning: Number of logged events: 1"

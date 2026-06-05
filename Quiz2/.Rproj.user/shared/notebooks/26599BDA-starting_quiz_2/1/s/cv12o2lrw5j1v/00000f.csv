@@ -1,0 +1,6 @@
+"0","q8 <- data2 |>"
+"0","  select(subject, female, race_eth, height, bodyimage, sh_ideas, grades, activity, bullied, n_support, wf_system)"
+"0",""
+"0","q8_i <- mice(q8, m = 1, seed = 432, print = FALSE) |>"
+"0","  complete() |> tibble()"
+"2","Warning: Number of logged events: 1"

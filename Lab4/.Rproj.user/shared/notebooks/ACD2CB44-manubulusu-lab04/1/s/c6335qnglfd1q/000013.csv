@@ -1,0 +1,36 @@
+"0","model_parameters(fit3_imp_ests, ci=0.90, digits=4)"
+"2","Warning: Number of logged events: 1"
+"2","Warning: Number of logged events: 1"
+"2","Warning: Number of logged events: 1"
+"2","Warning: Number of logged events: 1"
+"1","[34m# Fixed Effects[39m
+
+Parameter             | Coefficient |     SE
+--------------------------------------------
+(Intercept)           |      9.5716 | 0.0756
+age                   |     -0.0164 | 0.0011
+ldl                   |      0.0014 | 0.0003
+tobacco [Former]      |     -0.0436 | 0.0312
+tobacco [Never]       |      0.0286 | 0.0290
+insurance [Medicaid]  |     -0.0254 | 0.0305
+insurance [Medicare]  |     -0.0655 | 0.0299
+insurance [Uninsured] |     -0.0097 | 0.0579
+betab [Yes]           |      0.0143 | 0.0231
+
+Parameter             |             90% CI |        t |      df |      p
+------------------------------------------------------------------------
+(Intercept)           | [ 9.4472,  9.6960] | 126.5841 | 2678.44 | < .001
+age                   | [-0.0183, -0.0145] | -14.2934 | 3010.41 | < .001
+ldl                   | [ 0.0009,  0.0019] |   4.9151 |  775.28 | < .001
+tobacco [Former]      | [-0.0950,  0.0078] |  -1.3953 | 3009.72 | 0.163 
+tobacco [Never]       | [-0.0191,  0.0763] |   0.9864 | 3008.62 | 0.324 
+insurance [Medicaid]  | [-0.0756,  0.0247] |  -0.8336 | 3007.66 | 0.405 
+insurance [Medicare]  | [-0.1148, -0.0163] |  -2.1916 | 3003.89 | 0.028 
+insurance [Uninsured] | [-0.1050,  0.0857] |  -0.1667 | 3008.92 | 0.868 
+betab [Yes]           | [-0.0237,  0.0523] |   0.6194 | 2992.50 | 0.536 
+"
+"2","[33m
+Uncertainty intervals (equal-tailed) and p-values
+  (two-tailed) computed using a Wald t-distribution
+  approximation.[39m
+"

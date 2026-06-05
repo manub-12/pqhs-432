@@ -1,0 +1,1 @@
+"0","plot(nomogram(modelY_lrm, fun=plogis, funlabel=""Pr(depr = 'Yes')""))"

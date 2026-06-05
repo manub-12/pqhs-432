@@ -1,0 +1,11 @@
+"0","model_parameters(mod1, exponentiate = TRUE, ci = 0.90)"
+"1","Parameter   |   IRR |       SE |        90% CI |      z |      p
+----------------------------------------------------------------
+(Intercept) | 10.29 |     0.74 | [9.13, 11.59] |  32.23 | < .001
+food env    |  0.91 | 4.86e-03 | [0.90,  0.92] | -17.87 | < .001
+obesity     |  1.01 | 1.64e-03 | [1.01,  1.01] |   6.60 | < .001
+"
+"2","[33m
+Uncertainty intervals (profile-likelihood) and p-values (two-tailed) computed using a Wald
+  z-distribution approximation.[39m
+"

@@ -1,0 +1,245 @@
+---
+title: "432 Lab 2"
+author: "Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: lux  
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA)
+
+library(janitor)
+library(naniar)
+
+library(broom)
+library(caret)
+library(gt)
+library(patchwork)
+library(readxl)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_bw())
+```
+
+## Loading the Data {.unnumbered}
+
+```{r}
+hbp3024 <- read_xlsx('hbp_3024.xlsx', col_names = TRUE, na = "NA")
+
+miss_var_summary(hbp3024)
+```
+
+The table above confirms that 8 of the variables in the data set have missing values. For Question 1, I will assume that the data are missing completely at random (MCAR), necessitating a complete-case analysis.
+
+# Question 1
+
+## Part A
+
+Omitting all rows containing NA values and changing the predictor variables to factors:
+
+```{r}
+hbp3024_1 <- hbp3024 |> 
+  drop_na() |>
+  mutate(across(c(insurance, acearb), as.factor))
+```
+
+Creating the outcome variable `sbp_tr` from `sbp`:
+
+```{r}
+hbp3024_1 <- hbp3024_1 |>
+  mutate(sbp_tr = 100*log(sbp))
+```
+
+Determining if there is evidence of interaction between the predictors, `insurance` and `acearb`:
+
+```{r}
+hbp_sum <- hbp3024_1 |>
+  group_by(insurance, acearb) |>
+  summarize(mean.sbp = mean(sbp_tr), sd.sbp = sd(sbp_tr))
+
+pd <- position_dodge(0.2) 
+
+ggplot(hbp_sum, aes(x = insurance, y = mean.sbp, col = acearb)) +
+    geom_errorbar(aes(ymin = mean.sbp - sd.sbp, 
+                      ymax = mean.sbp + sd.sbp),
+                  width = 0.2, position = pd) +
+    geom_point(size = 2, position = pd) + 
+    geom_line(aes(group = acearb), position = pd) +
+    scale_color_manual(values = c("purple", "darkorange")) +
+    theme_bw() +
+    labs(y = "100 * ln[Systolic Blood Pressure (mmHg)] ", x = "Insurance Status",
+         title = "Observed Means (+/- SD) of 100 * Natural Log of Systolic Blood Pressure")
+```
+
+The plot above shows the means of `sbp_tr` at each combination of `insurance` and `acearb`. 
+
+The crossing of the lines connecting `acearb` suggests that there is an interaction between the 2 predictors, which means that the outcome associated with each insurance status depends on whether or not the subject has an ACE-inhibitor or ARB prescription. Thus, I will include an interaction term between `insurance` and `acearb` in the model I build for Part B.
+
+## Part B
+
+Building the model `fit1` and displaying its resulting coefficient estimates:
+
+```{r}
+fit1 <- lm(sbp_tr ~ insurance * acearb, data = hbp3024_1)
+
+model_parameters(fit1, ci = 0.90) |> 
+  select(Parameter, Coefficient, CI, CI_low, CI_high) |> 
+  gt() |> 
+  fmt_number(columns = -c(CI), decimals = 2) |> 
+  tab_options(table.font.size = 24) |>
+  tab_header(title="fit1 Coefficient Estimates")
+```
+
+## Part C
+
+Displaying the # of observations, raw R-squared value, and residual standard error for `fit1`:
+
+```{r}
+tibble(n = nobs(fit1), 
+       r2 = (summary(fit1))$r.squared, 
+       RSE = (summary(fit1))$sigma) |> 
+  gt() |> 
+  fmt_number(columns = r2, decimals = 4) |>
+  fmt_number(columns = RSE, decimals = 2) |>
+  tab_options(table.font.size = 24) |>
+  tab_header(title = "fit1 Metrics")
+```
+
+## Part D
+
+Using `fit1` to predict the systolic blood pressure (SBP) for Charlie and Delta:
+
+```{r}
+# Subjects
+new1 <- data.frame(
+  insurance = c("Medicaid", "Commercial"),
+  acearb = c("No", "Yes")
+)
+
+# Model predictions
+predictions <- predict(fit1, interval = "prediction", newdata = new1)
+
+# Reverting transformed outcome to raw SBP
+predictions <- exp(predictions / 100)
+
+# Summary table
+tibble(Name = c("Charlie", "Delta"),
+       insurance = c("Medicaid", "Commercial"),
+       acearb = c("No", "Yes"),
+       predicted_SBP = predictions) |>
+  gt() |>
+  fmt_number(columns = predicted_SBP, decimals = 0) |>
+  tab_options(table.font.size = 24) |>
+  tab_header(title = "fit1 Predictions")
+```
+
+As shown in the table above, the predicted systolic blood pressures for Charlie and Delta are 132 and 130 mmHg, respectively.
+
+# Question 2
+
+## Part A
+
+Finding the mean number of visits in the past two years for each practice:
+
+```{r}
+hbp3024 |>
+  group_by(practice) |>
+  summarize(mean.visits = mean(visits_2)) |>
+  arrange(desc(mean.visits)) |>
+  gt() |> 
+  tab_options(table.font.size = 24) |>
+  tab_header(title = "Mean # Of Visits in Past 2 Years")
+```
+
+As shown in the table above, Highland has the largest mean number of visits for primary care in the past two years.
+
+## Part B
+
+Filtering for Highland practice and changing the outcome, `depr_diag`, to a factor:
+
+```{r}
+hbp3024_2 <- hbp3024 |>
+  filter(practice == "Highland") |>
+  mutate(depr_diag = factor(depr_diag))
+```
+
+Fitting the data to a logistic regression model, `fit2`, to predict `depr_diag` on the basis of `visits_2`:
+
+```{r}
+fit2 <- glm(depr_diag ~ visits_2, data = hbp3024_2, family = binomial(link = "logit"))
+
+model_parameters(fit2, exponentiate = TRUE, ci = 0.90) |>
+  select(Parameter, Coefficient, CI, CI_low, CI_high) |> 
+  rename("Odds Ratio" = Coefficient) |>
+  gt() |> 
+  fmt_number(decimals = 2) |> 
+  tab_options(table.font.size = 24) |>
+  tab_header(title="fit2 Coefficient Estimates")
+  
+```
+
+The table above shows the parameters for the model `fit2`, with the model coefficients expressed as odds ratios. The estimate for the predictor `visits_2` is 1.10, with a 90% confidence interval of (1.05, 1.15).
+
+The odds ratio of 1.10 means that, for a given subject associated with Highland practice, the model estimates their odds of being diagnosed with depression to be 1.10 times greater compared to another subject with one less primary care visit in the past 2 years. 
+
+## Part C
+
+Using `fit2` to predict the probability of a depression diagnosis for a new patient at Highland practice with 4 primary care visits in the past year:
+
+```{r}
+# Subject
+new2 <- data.frame(
+  visits_2 = 4
+)
+
+# Model predictions
+predictions <- predict(fit2, interval = "prediction", newdata = new2)
+
+# Converting predicted log odds to probability
+predictions <- exp(predictions) / (exp(predictions) + 1)
+
+# Summary table
+tibble(Name = c("New Patient"),
+       visits_2 = 4,
+       Pr_depr_diag = predictions) |>
+  rename("Pr(depr_diag)" = Pr_depr_diag) |>
+  gt() |>
+  fmt_number(columns = "Pr(depr_diag)", decimals = 3) |>
+  tab_options(table.font.size = 24) |>
+  tab_header(title = "fit2 Predictions")
+```
+
+As shown in the table above, the probability of a depression diagnosis for the new patient is 0.172. 
+
+I used the following R code to find the actual fraction of subjects at Highland practice with 4 primary care visits in the past 2 years with a depression diagnosis:
+
+```{r}
+hbp3024_2c <- hbp3024_2 |>
+  filter(visits_2 == 4) 
+
+prop.table(table(hbp3024_2c$depr_diag))
+```
+
+As shown above, the actual fraction of subjects with a depression diagnosis is 0.154, which is less than but still "close" to 0.172, the probability predicted for the new patient.
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

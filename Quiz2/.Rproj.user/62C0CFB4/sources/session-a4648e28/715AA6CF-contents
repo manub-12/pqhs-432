@@ -1,0 +1,596 @@
+---
+title: "Starting Quiz 2"
+author: "Your Name Goes Here"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    date-format: iso
+    embed-resources: true
+    theme: pulse
+    code-tools: true
+---
+
+## Packages and Settings used by Dr. Love
+
+```{r}
+#| message: false
+
+knitr::opts_chunk$set(comment = NA)
+
+library(janitor); library(naniar)
+library(here); library(conflicted)
+library(rms)
+library(bestglm); library(broom)
+library(car); library(caret)      
+library(cobalt); library(countreg)
+library(cutpointr); library(GGally)
+library(glue); library(gt)
+library(haven); library(MASS)
+library(mice); library(mosaic)
+library(nnet); library(olsrr)
+library(patchwork); library(pROC)
+library(pscl); library(pwr)
+library(readxl); library(ROCR)
+library(rsample); library(survey)
+library(survival); library(survminer)
+library(tableone); library(topmodels)
+library(xfun); library(yardstick)  
+
+library(easystats)
+library(tidyverse)
+
+conflicts_prefer(dplyr::filter, dplyr::select, dplyr::summarize, dplyr::count, 
+                 base::mean, base::sum, base::max, janitor::clean_names,
+                 car::vif, Matrix::update, rms::Predict, pscl::zeroinfl,
+                 ROCR::performance)
+
+options(dplyr.summarise.inform = FALSE)
+
+theme_set(theme_lucid())
+```
+
+## The Data Sets
+
+I have provided **six** data sets (called **data1.Rds**, **data2.csv**, **data3.xlsx**, **data4.dta**, **data5.sav** and **data6.csv**) that are described below. They may be helpful to you. You'll find these data sets in our Shared Drive in the folder called **432 Quiz 2 Materials (due 2025-04-28 at 9 AM)** and its **data** sub-folder.
+
+I suggest you download these six data sets to a folder called `data` in your R project for Quiz 2, as I have assumed that you've done this in creating the code below.
+
+### The `data1.Rds` file (used in Questions 1-3)
+
+Here is the code that I used to load these data into R. You are encouraged to use it, as well.
+
+```{r}
+data1 <- read_rds(here("data/data1.Rds"))
+```
+
+Here is the resulting tibble.
+
+```{r}
+data1
+```
+
+
+### The `data2.csv` file (used in Questions 5-6 and 8-9)
+
+Here is the code that I used to load these data into R. You are encouraged to use it, as well.
+
+```{r}
+data2 <- read_csv(here("data/data2.csv"), show_col_types = FALSE) |>
+  clean_names() |>
+  mutate(across(where(is.character), as_factor)) |>
+  mutate(n_support = fct_relevel(n_support, "No", "Yes")) |>
+  mutate(subject = as.character(subject))
+```
+
+Here is the resulting tibble.
+
+```{r}
+data2
+```
+
+### The `data3.xlsx` file (used in Questions 10-11)
+
+Here is the code that I used to load these data into R. You are encouraged to use it, as well.
+
+```{r}
+data3 <- read_excel(here("data/data3.xlsx"), na = c("", "NA")) |>
+  clean_names() |>
+  mutate(across(where(is.character), as_factor)) |>
+  mutate(educ = fct_relevel(educ, "1_Elem", "2_HS_GED", "3_College", 
+                            "4_GradDeg")) |>
+  mutate(subject = as.character(subject))
+```
+
+Here is the resulting tibble.
+
+```{r}
+data3
+```
+
+
+### The `data4.dta` file (used in Questions 12-13 and in Questions 15-16)
+
+Here is the code that I used to load these data into R. You are encouraged to use it, as well.
+
+```{r}
+data4 <- read_stata(here("data/data4.dta")) |>
+  clean_names() |>
+  mutate(genre = 
+           fct_recode(factor(genre), "pop" = "1", "rap" = "2", "latin" = "3", 
+                      "rock" = "4", "r&b" = "5")) |>
+  mutate(mode = fct_recode(factor(mode), "major" = "1", "minor" = "2"))
+```
+
+Here is the resulting tibble.
+
+```{r}
+data4
+```
+
+
+### The `data5.sav` file (used in Questions 17-18)
+
+Here is the code I used to ingest the data from the `data5.sav` file. You are encouraged to use this code to load the data for yourself.
+
+```{r}
+data5 <- read_sav(here("data/data5.sav")) |>
+  clean_names() |>
+  mutate(sex = fct_recode(factor(sex), "Female" = "1", "Male" = "2")) |>
+  mutate(race_eth = fct_recode(factor(race_eth), 
+                               "White" = "1", "Black" = "2", "Other" = "3")) |>
+  mutate(renal = fct_recode(factor(renal), "No" = "1", "Yes" = "2")) |>
+  mutate(chf = fct_recode(factor(chf), "Yes" = "1", "No" = "2")) |>
+  mutate(chf = fct_relevel(chf, "No", "Yes")) |>
+  mutate(vent_hrs = fct_recode(factor(vent_hrs), "24_to_96" = "1",
+                            "above96" = "2", "below24" = "3")) |>
+  mutate(vent_hrs = factor(fct_relevel(vent_hrs, 
+                          "below24", "24_to_96", "above96"))) |>
+  mutate(age = as.numeric(age), hosp_los = as.numeric(hosp_los), 
+         procs = as.numeric(procs), subject = as.character(subject))
+```
+
+Here is the resulting tibble.
+
+```{r}
+data5
+```
+
+
+### The `data6.csv` file (used in Questions 20-22, and Question 25)
+
+Here is the code that I used to load these data into R. You are encouraged to use it, as well.
+
+```{r}
+data6 <- read_csv(here("data/data6.csv"), show_col_types = FALSE) |>
+  clean_names() |>
+  mutate(across(where(is.character), as_factor)) |>
+  mutate(subject = as.character(subject)) |>
+  mutate(satfin = factor(fct_relevel(satfin, "Not", "Satisfied", "Very"), 
+                         ordered = TRUE)) |>
+  mutate(partyid = factor(fct_relevel(partyid, "Strong_Dem", "Dem", "Lean_Dem", 
+                                  "Indep", "Lean_Rep", "Rep", "Strong_Rep")))
+```
+
+Here is the resulting tibble.
+
+```{r}
+data6
+```
+
+
+# Questions 1-3 use the `data1` tibble.
+
+```{r}
+summary(data1)
+```
+
+## Q1
+
+f.
+
+## Q2
+
+The crossing of the curves during the observation period indicates that the proportional hazard assumption made by the log rank test conducted in Question 1 may be violated, meaning the hazard ratio is not constant over time and thus the power of the log rank test is reduced.
+
+## Q3
+
+```{r}
+d <- datadist(data1)
+options(datadist = "d")
+
+m03 <- cph(Surv(time = data1$days_btw, event = data1$dem_dx == "1") ~ rcs(wech_iq, 3) + bai + bdi * pdq_grp, data = data1,
+           x = TRUE, y = TRUE, surv = TRUE)
+```
+
+```{r}
+plot(summary(m03), main = "Hazard Ratios from m03")
+```
+
+```{r}
+summary(m03)
+```
+C
+
+# Question 4
+
+d. and f.
+
+# Questions 5-6 use the `data2` tibble.
+
+```{r}
+data2
+```
+
+## Q5a
+
+```{r}
+pct <- data2 |>
+  filter(complete.cases(hstatus))
+
+pct2 <- pct |>
+  filter(hstatus %in% c("Excellent", "VeryGood"))
+
+2080/2258
+```
+92.1
+
+## Q5b
+
+```{r}
+pct3 <- data2 |>
+  drop_na()
+```
+
+2021
+
+## Q6
+
+```{r}
+q6 <- data2 |>
+  filter(complete.cases(hstatus))
+
+q6_design <-
+  svydesign(id = ~subject, weights = ~ wt_samp, data = q6)
+
+q6_design <- update(q6_design, one = 1)
+
+svyby( ~ one, ~ hstatus, q6_design, svytotal)
+```
+
+```{r}
+svytotal( ~ one, q6_design)
+```
+91.3%
+
+# Question 7
+
+1 --> a
+
+2 --> b
+
+3 --> a
+
+4 --> d
+
+# Questions 8-9 use the `data2` tibble.
+
+```{r}
+data2
+```
+
+## Q8a
+
+```{r}
+q8 <- data2 |>
+  select(subject, female, race_eth, height, bodyimage, sh_ideas, grades, activity, bullied, n_support, wf_system)
+
+q8_i <- mice(q8, m = 1, seed = 432, print = FALSE) |>
+  complete() |> tibble()
+```
+```{r}
+fit8 <- glm(bullied == 1 ~ female + race_eth + height + bodyimage + sh_ideas + grades + activity + n_support + wf_system, family = binomial(link = "logit"), data = q8_i)
+```
+
+```{r}
+performance_roc(fit8)
+```
+0.675
+
+## Q8b
+
+```{r}
+r2_tjur(fit8)
+```
+0.095
+
+## Q9
+
+You may want this code for Question 9
+
+```{r}
+q9_si <- q8_i |> select(-subject)
+q9_si <- cobalt::splitfactor(data = q9_si, replace = TRUE, drop.first = TRUE)
+glimpse(q9_si)
+```
+
+```{r}
+Xy <- q9_si |>
+  select(female, race_eth_NH_White, race_eth_NH_Black, race_eth_NH_Other, height, bodyimage_Somewhat, bodyimage_VeryMuch, sh_ideas_Somewhat, sh_ideas_NotWell, grades, activity, n_support_Yes, wf_system_Yes, bullied) |>
+  data.frame()
+```
+
+```{r}
+best_BIC <- bestglm(Xy, IC = "BIC", family = binomial, nvmax = 5, TopModels = 1)
+```
+```{r}
+best_BIC
+```
+race_eth, bodyimage, sh_ideas, grades
+
+# Questions 10-11 use the `data3` tibble.
+
+```{r}
+data3
+```
+
+## Q10
+
+```{r}
+data3 <- data3 |>
+  mutate(ecig_s = fct_relevel(ecig_s, "Never",
+                                    "Former", "Current"),
+         ecig_s = factor(ecig_s, ordered = TRUE))
+
+is.ordered(data3$ecig_s)
+```
+
+
+```{r}
+data3a <- data3 |>
+  filter(complete.cases(educ, age))
+
+m10a <- polr(ecig_s ~ age + female + race_eth + educ + asthma, data = data3a, Hess = TRUE)
+
+m10b <- multinom(ecig_s ~ age + female + race_eth + educ + asthma, data = data3a)
+```
+
+
+```{r}
+plot(compare_performance(m10a, m10b))
+```
+
+```{r}
+compare_performance(m10a, m10b)
+```
+
+Based on the plot, m10a assuming proportional odds seems more appropriate as it is favored in AIC and corrected AIC, BIC, and residual standard error, suggesting that it better balances fit and complexity, compared to m10b which is only favored in RMSE.
+
+## Q11
+
+```{r}
+addmargins(table(predict(m10a), data3a$ecig_s, dnn = c("predicted", "actual")))
+```
+
+```{r}
+addmargins(table(predict(m10b), data3a$ecig_s, dnn = c("predicted", "actual")))
+```
+
+a) 0.856
+
+b) 0.473
+
+c) Overall, m10b was marginally the more accurate model, with 59.3% of its predictions being correct compared to 59.2% of m10a's. This difference in overall accuracy however does not capture m10a's improved accuracy in correctly classifying subjects in the Never and Current categories compared to m10b, so it does not conclusively indicate the "better" model.
+
+# Questions 12-13 use the `data4` tibble.
+
+```{r}
+data4
+```
+
+popularity - popularity score (scaled from 0 to 100, higher = more popular)
+
+mode - modality or derived scale of song (major or minor)
+
+dance - danceability score (higher = more “danceable”, maximum score is 1)
+
+valence - positiveness score (higher = more “positive” [happy, cheerful, euphoric],
+maximum score is 1)
+
+tempo - average tempo of song (in beats per minute)
+
+## Q12a
+
+The point estimate of -0.55 (99% CI: -3.04, 1.95) indicates that, if Song 1 and Song 2 had the same danceability score, positiveness score, and average tempo, but Song 1 was in minor while Song 2 was in major, then model m12 predicts that Song 1's popularity score will be 0.55 less than Song 2's popularity score. If we are willing to assume that the data constitute a random sample from the population of interest, perhaps all Spotify songs, then our data are consistent with coefficients for `mode` falling between -3.04 and 1.95, assuming the assumptions of the model m12 hold.
+
+## Q12b
+
+The point estimate of 17.95 (99% CI: 9.03, 26.88) indicates that, if Song 1 and Song 2 had the positiveness score, average tempo, and were in the same scale, but Song 1 had a danceability score of 1 while Song 2's was 0, then model m12 predicts that Song 1's popularity score will be 17.95 more than Song 2's popularity score. If we are willing to assume that the data constitute a random sample from the population of interest, perhaps all Spotify songs, then our data are consistent with coefficients for `danceability` falling between 9.03 and 26.88, assuming the assumptions of the model m12 hold.
+
+## Q13
+
+```{r}
+m12 <- lm(popularity ~ dance + valence + tempo + mode, data = data4)
+check_model(m12, detrend=TRUE)
+```
+
+
+# Question 14
+
+# Questions 15-16 use the `data4` tibble.
+
+```{r}
+data4
+```
+
+## Q15
+
+d.
+
+## Q16
+
+```{r}
+options(contrasts = c("contr.treatment", "contr.poly"))
+m15_1 <- multinom(genre ~ 1, data = data4, trace = FALSE)
+m15_E <- multinom(genre ~ energy, data = data4, trace = FALSE)
+m15_M <- multinom(genre ~ mode, data = data4, trace = FALSE)
+m15_EM <- multinom(genre ~ energy + mode, data = data4, trace = FALSE)
+m15_SAT <- multinom(genre ~ energy * mode, data = data4, trace = FALSE)
+```
+
+```{r}
+newdat <- expand.grid(
+  energy = c(0.6, 0.8),   # same values used in your plot
+  mode = c("major", "minor")
+)
+
+preds <- predict(m15_EM, newdata = newdat, type = "probs")
+
+plotdat <- preds %>%
+  as.data.frame() %>%
+  mutate(energy = newdat$energy,
+         mode = newdat$mode) %>%
+  pivot_longer(cols = c("latin", "pop", "r&b", "rap", "rock"),
+               names_to = "genre",
+               values_to = "probability")
+
+ggplot(plotdat, aes(x = genre, y = probability, fill = genre)) +
+  geom_col(position = "dodge") +
+  geom_text(aes(label = round(probability, 2)), vjust = -0.5) +
+  facet_grid(energy ~ mode) +
+  labs(
+    y = "Model-Estimated Probability of Genre",
+    x = "Genre",
+    title = "Fitted Probabilities by Energy and Mode"
+  ) +
+  theme_minimal()
+```
+
+
+
+# Questions 17-18 use the `data5` tibble.
+
+```{r}
+data5
+```
+
+## Q17
+
+g.
+
+## Q18
+
+```{r}
+m17_p <- glm(hosp_los ~ procs + renal + chf + vent_hrs + age,
+family = poisson(), data = data5)
+```
+
+```{r}
+newdat <- tibble(
+  Name = c("Amy", "Bart", "Chris"),
+  procs = c(2, 5, 8),
+  renal = c("Yes", "No", "No"),
+  chf = c("No", "Yes", "No"),
+  vent_hrs = c("below24", "above96", "24_to_96"),
+  age = c(63, 70, 79)
+)
+
+augment(m17_p, newdata=newdat, type.predict="response")
+```
+a) Amy
+
+b) 12
+
+# Question 19
+
+# Questions 20-22 use the `data6` tibble.
+
+```{r}
+data6
+```
+
+## Q20
+
+```{r}
+m20 <- polr(satfin ~ female + partyid + kids + wordsum, data = data6, Hess = TRUE)
+```
+
+```{r}
+addmargins(table(predict(m20), data6$satfin, dnn = c("predicted", "actual")))
+```
+
+```{r}
+predicted_classes <- predict(m20, type = "class")
+correct_predictions <- as.character(predicted_classes) == as.character(data6$satfin)
+
+percent_correct <- mean(correct_predictions, na.rm = TRUE) * 100
+
+# Round to one decimal place if needed
+percent_correct <- round(percent_correct, 1)
+
+# See the result
+percent_correct
+```
+a) 43.8%
+
+b) 193
+
+c) 0
+
+## Q21
+
+```{r}
+m21 <- polr(satfin ~ partyid * wordsum, data = data6, Hess = TRUE)
+```
+
+```{r}
+model_performance(m20)
+model_performance(m21)
+```
+
+```{r}
+anova(m20, m21) |> gt()
+```
+
+
+a) m20. Yes. 
+
+b) 0.92
+
+## Q22
+
+```{r}
+m22 <- multinom(satfin ~ female + partyid + kids + wordsum, data = data6)
+```
+```{r}
+model_performance(m20)
+model_performance(m22)
+```
+
+```{r}
+LL_1 <- logLik(m20)
+LL_1m <- logLik(m22)
+(G <- -2 * (LL_1[1] - LL_1m[1]))
+```
+```{r}
+pchisq(G, 9, lower.tail = FALSE)
+```
+C
+
+# Question 23
+
+a. b. d. e.
+
+# Question 24
+
+# Question 25 uses a random sample from the `data6` tibble.
+
+# Session Information
+
+```{r}
+session_info()
+```
+
+
+

@@ -1,0 +1,2 @@
+"0","m12 <- lm(popularity ~ dance + valence + tempo + mode, data = data4)"
+"0","check_model(m12, detrend=TRUE)"

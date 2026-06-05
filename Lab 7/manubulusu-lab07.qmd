@@ -1,0 +1,328 @@
+---
+title: "432 Lab 7"
+author: "Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: zephyr
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor)
+library(naniar)
+
+library(gt)
+library(gtsummary)
+library(here)
+library(conflicted)
+library(readxl)
+library(haven)
+
+library(broom)
+library(MASS)
+library(mosaic)
+library(nnet)
+library(Rcpp)
+library(rms)
+library(survival)
+library(survminer)
+library(topmodels)
+library(yardstick)
+
+library(easystats)
+library(tidyverse) 
+
+theme_set(theme_dark()) 
+
+conflicts_prefer(base::max, base::mean, stats::cor, 
+                 dplyr::filter, dplyr::select, dplyr::summarize)
+```
+
+## Loading the Data {.unnumbered}
+
+Loading in the provided data:
+
+```{r}
+chr_2015 <- read_csv('chr_2015.csv', show_col_types = FALSE)
+hbp_3024 <- read_xlsx('hbp_3024.xlsx', col_names = TRUE, na = "NA")
+nh_1500 <- readRDS('nh_1500.Rds')
+remit48 <- read_spss("remit48.sav")
+```
+
+# Question 1
+
+First, I will fit the Poisson regression model `mod1` to predict `unemp` based on `food_env` and `obesity`'
+
+```{r}
+mod1 <- glm(unemp ~ food_env + obesity, data = chr_2015, family = "poisson")
+```
+
+## Part A
+
+Now, I will produce the exponentiated parameters for `mod1`, as the Poisson regression model is predicting log(`unemp`) due to its link function:
+
+```{r}
+model_parameters(mod1, exponentiate = TRUE, ci = 0.90)
+```
+
+The table above shows that the point estimate for the IRR of `food_env` is 0.91. This means that, if we have two counties Franklin and Hamilton with the same adult obesity rate, but Franklin has a food environment index 1 unit higher than Hamilton's, then `mod1` estimates that Franklin will have an unemployment percentage of residents, age 16 and seeking work, that is 0.91 [90% CI: 0.90, 0.92] times that of Hamilton.
+
+## Part B
+
+I will now produce a rootogram for `mod1`:
+
+```{r}
+plot(rootogram(mod1, plot = FALSE), xlim = c(0, 30),
+     main = "Rootogram for mod1")
+```
+
+Based on whether the bars cross 0 on the y-axis, we can see that `mod1` under-predicts values between 5-10 for `unemp`, while it over-predicts most values outside of this range (~0 to 3, 11-15).
+
+Next, I will view the model's performance summary:
+
+```{r}
+model_performance(mod1)
+```
+
+We can see that Nagelkerke's $R^2$ for `mod1` is **0.240**. 
+
+## Part C
+
+Now, I will use `mod1` to make a prediction of `unemp` using the characteristics of the real Cuyahoga County:
+
+- `food_env` = 6.7
+- `obesity` = 28
+
+```{r}
+# Creating tibble for prediction
+cuyahoga <- tibble(
+  food_env = c(6.7),
+  obesity = c(28)
+)
+
+predict(mod1, newdata = cuyahoga, interval = "prediction")
+```
+
+Exponentiating the log-transformed prediction above gives us the following value: exp(1.990479) = **7.32**
+
+Now, let's observe the actual `unemp` value for Cuyahoga County as reported in `chr_2015`:
+
+```{r}
+chr_2015 |>
+  filter(county == "Cuyahoga County") |>
+  select(unemp)
+```
+
+The real value is 8%, reasonably close to our prediction of 7.32%.
+
+# Question 2
+
+Creating the `lab7q2` tibble as instructed:
+
+```{r}
+lab7q2 <- hbp_3024 |>
+  filter(practice %in% c("Center", "King", "Plympton")) |>
+  filter(complete.cases(income, insurance, practice)) |>
+  mutate(s_income = c(scale(income, center = TRUE, scale = TRUE)))
+```
+
+## Part A
+
+First, I will fit a multinomial regression model `fit2` to predict `practice` based on `insurance` and `s_income`:
+
+```{r}
+fit2 <- multinom(practice ~ insurance + s_income, data = lab7q2)
+```
+
+Next, I will produce the model coefficient estimates with a 90% confidence interval:
+
+```{r}
+model_parameters(fit2, pretty_names = FALSE, ci = 0.90)
+```
+
+As indicated in the tables above, the reference category for `practice` was Center. With this in mind, I will examine the model output:
+
+```{r}
+fit2
+```
+
+Here, we can see that the model estimates the log odds of a Medicare-insured, mean-income earning patient's practice being Plympton rather than Center to be:
+
+Intercept;Plympton + insuranceMedicaid;Plympton(0) + insuranceMedicare;Plympton(1) + insuranceUninsured;Plympton(0) + s_income;Plympton(mean s_income)
+
+Plugging in the model coefficients and the mean of `s_income` (which was scaled to be 0), we get the following:
+
+-0.428 + 0.615 = **0.19**
+
+## Part B
+
+I will now produce a classification table for the subjects comparing their actual and predicted values for `practice`:
+
+```{r}
+addmargins(table(predict(fit2), lab7q2$practice, dnn = c("predicted", "actual")))
+```
+
+Based on the table above, `fit2` makes a correct prediction 98 + 274 + 205 = 577 times out of 1284 subjects, or 45% of the time. Additionally, the practice most often mis-classified is Center, when comparing the top to bottom row for each practice. 
+
+# Question 3
+
+## Part A
+
+I will first check the order for the outcome `health` in the `nh_1500` data:
+
+```{r}
+is.ordered(nh_1500$health)
+levels(nh_1500$health)
+```
+
+Now, I will fit two POLR models, `mod3a` and `mod3b`, to predict `health`:
+
+```{r}
+mod3a <- polr(health ~ age + waist + smk100, data = nh_1500, Hess = TRUE)
+
+mod3b <- polr(health ~ waist + smk100, data = nh_1500, Hess = TRUE)
+```
+
+Fitting the models again using `lrm()`:
+
+```{r}
+d <- datadist(nh_1500)
+options(datadist = "d")
+
+mod3a_lrm <- lrm(health ~ age + waist + smk100, data = nh_1500, x = TRUE, y = TRUE)
+
+mod3b_lrm <- lrm(health ~ waist + smk100, data = nh_1500, x = TRUE, y = TRUE)
+```
+
+Next, I will display the exponentiated coefficient estimates for both models, first for `mod3a`:
+
+```{r}
+tidy(mod3a, exponentiate = TRUE, conf.int = TRUE, conf.level = 0.90) |>
+  gt() |>
+  fmt_number(columns = estimate:conf.high, decimals = 3) |>
+  tab_options(table.font.size = 15) |>
+  tab_header(title = "mod3a - Exponentiated Coefficient Estimates")
+```
+
+Looking at the table above, we can see that the point estimate for `waist` is 1.036. This means: if we had two subjects, Harry and Sally, of identical age and smoking status, but Harry had a waist circumference 1 cm greater than Sally, then `mod3a` predicts Harry's odds from moving to a lower to higher `health` status to be 1.036 (90% CI: 1.031, 1.041) times Sally's odds.
+
+Next, the estimates for `mod3b`:
+
+```{r}
+tidy(mod3b, exponentiate = TRUE, conf.int = TRUE, conf.level = 0.90) |>
+  gt() |>
+  fmt_number(columns = estimate:conf.high, decimals = 3) |>
+  tab_options(table.font.size = 15) |>
+  tab_header(title = "mod3b - Exponentiated Coefficient Estimates")
+```
+
+## Part B
+
+I will now obtain the bootstrap-validated summary statistics for both models as instructed:
+
+```{r}
+set.seed(2025); valA <- validate(mod3a_lrm, method = "boot", B = 300)
+set.seed(2025); valB <- validate(mod3b_lrm, method = "boot", B = 300)
+```
+
+Next, I will produce a table displaying the validated C-statistic and Nagelkerke $R^2$ for both models:
+
+```{r}
+# Computing C statistic from Dxy
+a_c <- 0.5 + (valA["Dxy", "index.corrected"]/2)
+b_c <- 0.5 + (valB["Dxy", "index.corrected"]/2)
+
+tibble(Model=c("mod3a", "mod3b"),
+       Validated_R2 = c(valA["R2", "index.corrected"],
+                        valB["R2", "index.corrected"]),
+       Validated_C = c(a_c, b_c)) |>
+  gt() |>
+  fmt_number(decimals=5) |>
+  tab_options(table.font.size=15) |>
+  tab_header(title="Q3 - Validated Model Summary Statistics")
+```
+
+Looking at the table above, we can see that the validated statistics for both models are nearly identical, but `mod3a` has the edge with its marginally higher C-statistic and Nagelkerke $R^2$. Thus, we can conclude that `mod3a` is the better-looking model amongst the two.
+
+# Question 4
+
+Creating the `lab7q4` tibble as instructed:
+
+```{r}
+remit48$treatment |> attr("label")
+remit48$censored |> attr("label")
+
+lab7q4 <- remit48 |>
+  mutate(treatment = 
+           fct_recode(factor(treatment), "New" = "1", "Old" = "2"),
+         censored = 
+           fct_recode(factor(censored), "No" = "1", "Yes" = "2"),
+         subject = as.character(subject)) |>
+  zap_labels()
+```
+
+## Part A
+
+First, I will plot the Kaplan-Meier estimates of the survival functions for each treatment. I will assume that the event of interest is remission, and being censored means the event was **not** observed:
+
+```{r}
+#| warning: false
+#|
+lab7q4$S <- Surv(time = lab7q4$days,
+                 event = lab7q4$censored == "No")
+
+km_q4 <- survfit(S ~ treatment, data = lab7q4)
+
+ggsurvplot(km_q4,
+           risk.table = TRUE, # Add risk table
+           risk.table.col = "strata",
+           linetype = "strata",
+           ggtheme = theme_bw(), 
+           palette = c("#E7B800", "#2E9FDF"))
+```
+
+Next, I will print the survival object output to obtain a table describing the restricted mean and median survival time for the two treatment groups:
+
+```{r}
+print(km_q4, print.rmean = TRUE)
+```
+
+Looking at the plot and table above, I observed that the restricted mean and median survival times were lower for the new treatment group, and that at most time points, the survival probability was lower for the new treatment group. With the survival event of interest actually being leukemia remission instead of death, these observations indicate that the new treatment was more effective as patients in the new treatment group experienced remission sooner, on average, compared to the old treatment group.
+
+## Part B
+
+I will now fit a Cox proportional hazards model to compare the two treatment groups:
+
+```{r}
+fit_q4 <- coxph(S ~ treatment, data = lab7q4)
+```
+
+Next, I will display the exponentiated model parameters:
+
+```{r}
+model_parameters(fit_q4, pretty_names = FALSE, ci = 0.90, digits = 3, exponentiate = TRUE)
+```
+
+In the table above, we can see that the hazard ratio estimate for our model is 0.840 with a 90% confidence interval of [0.496, 1.425]. The point estimate of 0.840 being less than 1 indicates a decrease in hazard, which in this case pertains to the risk of going into remission, for patients who received the Old treatment compared to the New treatment.  
+
+# Use of AI
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

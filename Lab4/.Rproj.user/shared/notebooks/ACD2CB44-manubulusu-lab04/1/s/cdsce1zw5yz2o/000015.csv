@@ -1,0 +1,4 @@
+"0","# Depression diagnoses per practice"
+"0","hbp_1 |>"
+"0","  tabyl(depr_diag, practice) |>"
+"0","  gt() |> tab_options(table.font.size = 24) |> opt_stylize(style = 5, color = ""blue"")"

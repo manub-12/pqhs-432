@@ -1,0 +1,3 @@
+"0","hbp3024 <- read_xlsx('hbp_3024.xlsx', col_names = TRUE, na = ""NA"")"
+"0",""
+"0","miss_var_summary(hbp3024)"

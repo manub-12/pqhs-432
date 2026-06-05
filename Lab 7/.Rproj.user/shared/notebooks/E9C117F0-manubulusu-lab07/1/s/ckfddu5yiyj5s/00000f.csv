@@ -1,0 +1,1 @@
+"0","mod1 <- glm(unemp ~ food_env + obesity, data = chr_2015, family = ""poisson"")"

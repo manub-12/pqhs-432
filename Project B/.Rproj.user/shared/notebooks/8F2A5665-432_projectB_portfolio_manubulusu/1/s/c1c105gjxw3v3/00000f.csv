@@ -1,0 +1,5 @@
+"0","set.seed(432)"
+"0",""
+"0","studysample <-projB |>"
+"0","  filter(complete.cases(smoke_freq, hscrp)) |>"
+"0","  slice_sample(n=2000)"

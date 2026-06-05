@@ -1,0 +1,558 @@
+subject_id,violence,sex,age,adult_edu,health_status,sdq,race
+H000027,0,Male,7,some_college,Excellent,10,Hispanic
+H000043,1,Female,14,some_college,Excellent,11,NH_White
+H000185,0,Male,6,some_college,Worse,13,NH_White
+H000538,0,Female,12,some_college,Worse,4,NH_White
+H000625,0,Male,5,college_grad,Excellent,4,NH_White
+H000708,0,Male,13,some_college,Excellent,8,NH_White
+H000721,0,Male,6,some_college,Excellent,7,Hispanic
+H001121,0,Female,10,grad_school,Excellent,6,NH_White
+H001239,0,Male,1,college_grad,Excellent,1,Hispanic
+H001317,0,Female,6,hs_grad,Excellent,3,Hispanic
+H001482,0,Female,14,college_grad,Very Good,1,NH_White
+H001710,0,Male,11,some_college,Excellent,11,NH_White
+H001856,0,Male,1,college_grad,Worse,11,NH_White
+H001885,0,Female,13,grad_school,Very Good,2,Asian
+H001982,0,Male,6,college_grad,Worse,10,NH_White
+H002027,1,Female,11,grad_school,Very Good,13,Other
+H002090,0,Female,5,some_college,Worse,2,NH_White
+H002460,0,Male,14,some_college,Very Good,13,Hispanic
+H002575,0,Female,12,college_grad,Worse,2,Asian
+H002727,0,Male,10,hs_grad,Excellent,7,Other
+H002787,0,Male,5,some_college,Excellent,7,NH_White
+H003007,0,Female,9,some_college,Excellent,10,Other
+H003021,0,Male,6,some_college,Worse,19,NH_Black
+H003144,0,Male,6,grad_school,Worse,13,NH_White
+H003145,1,Female,2,no_hs_diploma,Excellent,2,NH_White
+H003316,0,Female,9,grad_school,Excellent,5,NH_Black
+H003358,0,Female,12,some_college,Excellent,1,Other
+H003371,0,Female,12,college_grad,Very Good,16,Other
+H003482,0,Male,6,grad_school,Excellent,12,NH_White
+H003645,0,Female,3,college_grad,Excellent,4,NH_White
+H003700,0,Male,10,college_grad,Excellent,8,NH_White
+H003707,0,Male,2,college_grad,Excellent,1,NH_Black
+H003904,1,Female,5,hs_grad,Very Good,6,Hispanic
+H003985,1,Female,11,some_college,Very Good,23,NH_White
+H004062,0,Male,14,some_college,Excellent,4,NH_White
+H004250,0,Male,4,some_college,Very Good,16,NH_White
+H004258,1,Male,3,college_grad,Excellent,2,NH_White
+H004450,0,Female,13,some_college,Very Good,7,NH_White
+H004515,0,Male,10,hs_grad,Worse,11,NH_White
+H004878,0,Male,10,college_grad,Excellent,2,NH_White
+H004953,0,Female,2,college_grad,Excellent,1,NH_White
+H005018,0,Male,11,college_grad,Excellent,4,NH_White
+H005124,0,Female,4,grad_school,Excellent,4,NH_White
+H005348,0,Male,3,grad_school,Excellent,7,Other
+H005395,0,Female,5,hs_grad,Excellent,1,NH_White
+H005403,0,Female,4,grad_school,Excellent,3,NH_White
+H005760,0,Female,14,some_college,Excellent,12,Other
+H005976,0,Female,3,grad_school,Excellent,6,NH_White
+H006371,0,Male,6,grad_school,Excellent,4,NH_White
+H006407,0,Female,13,college_grad,Excellent,5,NH_White
+H006598,0,Female,4,some_college,Excellent,1,NH_White
+H006685,0,Female,9,grad_school,Worse,6,NH_White
+H006739,0,Male,6,grad_school,Worse,5,Other
+H006753,0,Female,3,college_grad,Excellent,1,NH_White
+H006937,0,Male,10,some_college,Excellent,3,Hispanic
+H006978,1,Male,5,some_college,Very Good,12,NH_White
+H007143,0,Female,8,hs_grad,Excellent,5,NH_Black
+H007248,0,Female,12,college_grad,Excellent,6,NH_White
+H007449,1,Male,14,some_college,Excellent,18,NH_White
+H007509,0,Male,1,some_college,Very Good,2,NH_White
+H007641,1,Male,13,hs_grad,Worse,4,NH_Black
+H007713,0,Female,6,some_college,Very Good,18,NH_White
+H008347,0,Female,10,hs_grad,Worse,6,Hispanic
+H008465,0,Female,10,college_grad,Excellent,5,NH_White
+H008650,0,Female,9,college_grad,Excellent,9,NH_White
+H008762,0,Female,5,grad_school,Very Good,5,Asian
+H008848,0,Male,12,some_college,Excellent,4,NH_White
+H008932,0,Female,5,no_hs_diploma,Worse,2,Hispanic
+H009071,0,Female,11,grad_school,Excellent,2,Hispanic
+H009232,0,Male,12,college_grad,Excellent,1,NH_White
+H009233,0,Male,13,some_college,Excellent,3,NH_White
+H009387,0,Female,6,hs_grad,Excellent,5,Hispanic
+H009505,1,Female,4,some_college,Excellent,7,NH_Black
+H009739,0,Female,3,some_college,Excellent,9,NH_White
+H009877,1,Female,10,some_college,Excellent,20,NH_White
+H009927,0,Female,2,some_college,Excellent,9,NH_White
+H009948,0,Male,5,grad_school,Excellent,2,NH_White
+H010012,1,Female,7,hs_grad,Excellent,6,NH_White
+H010098,0,Male,6,grad_school,Excellent,15,NH_Black
+H010122,0,Male,2,grad_school,Excellent,5,NH_White
+H010814,0,Male,2,some_college,Worse,9,NH_White
+H011009,0,Female,10,college_grad,Excellent,1,NH_White
+H011025,0,Male,14,hs_grad,Worse,5,NH_White
+H011113,1,Female,2,some_college,Excellent,10,NH_Black
+H011219,0,Female,9,some_college,Worse,15,NH_White
+H011301,0,Male,1,grad_school,Excellent,4,NH_White
+H011418,0,Female,3,some_college,Very Good,10,Other
+H011467,1,Female,7,grad_school,Very Good,23,Hispanic
+H011903,0,Male,2,some_college,Excellent,15,Other
+H011985,0,Female,14,college_grad,Excellent,6,NH_White
+H012393,0,Male,6,some_college,Very Good,23,NH_Black
+H012479,0,Female,3,grad_school,Excellent,11,NH_White
+H012577,0,Female,6,some_college,Excellent,6,Hispanic
+H012685,0,Female,9,grad_school,Very Good,9,NH_White
+H012944,0,Female,7,some_college,Excellent,8,NH_White
+H013466,0,Male,6,no_hs_diploma,Worse,9,Hispanic
+H013589,0,Female,5,college_grad,Excellent,6,NH_White
+H013813,0,Male,6,grad_school,Excellent,13,NH_White
+H013849,0,Male,3,college_grad,Very Good,13,Hispanic
+H014043,0,Male,6,grad_school,Very Good,11,NH_White
+H014106,0,Female,12,college_grad,Very Good,5,NH_White
+H014131,1,Male,13,some_college,Very Good,5,NH_Black
+H014166,0,Male,14,grad_school,Excellent,19,NH_White
+H014308,0,Male,9,some_college,Excellent,2,NH_Black
+H014336,0,Female,6,college_grad,Excellent,9,NH_White
+H014450,0,Male,5,hs_grad,Very Good,18,NH_White
+H014454,0,Male,9,some_college,Excellent,4,NH_White
+H014537,0,Male,10,some_college,Very Good,3,NH_Black
+H014577,1,Female,12,grad_school,Very Good,2,NH_White
+H014644,1,Female,5,no_hs_diploma,Worse,31,Other
+H014669,1,Female,4,hs_grad,Very Good,1,NH_White
+H014800,0,Male,4,hs_grad,Worse,13,NH_White
+H014966,0,Female,12,some_college,Very Good,7,Hispanic
+H015035,0,Male,12,some_college,Excellent,2,NH_White
+H015130,1,Male,7,college_grad,Excellent,18,NH_White
+H015186,0,Female,3,hs_grad,Excellent,10,NH_White
+H015449,0,Male,12,college_grad,Excellent,4,Hispanic
+H016040,0,Male,3,grad_school,Excellent,2,NH_White
+H016154,0,Female,12,grad_school,Excellent,6,Asian
+H016182,0,Female,1,no_hs_diploma,Excellent,11,NH_White
+H016218,0,Female,1,college_grad,Excellent,4,NH_White
+H016310,1,Female,13,some_college,Excellent,20,NH_White
+H016348,0,Male,3,college_grad,Very Good,13,NH_White
+H016479,0,Female,12,some_college,Excellent,7,NH_White
+H016554,0,Male,13,college_grad,Worse,2,NH_White
+H016563,0,Female,2,college_grad,Excellent,12,NH_White
+H016564,0,Male,1,hs_grad,Very Good,5,NH_White
+H016609,0,Female,4,no_hs_diploma,Excellent,15,Hispanic
+H016741,0,Female,12,some_college,Excellent,8,Hispanic
+H016852,0,Female,8,college_grad,Excellent,5,NH_White
+H017465,0,Female,1,college_grad,Excellent,1,NH_White
+H017659,0,Male,11,college_grad,Excellent,1,NH_White
+H017794,1,Male,13,hs_grad,Excellent,7,Hispanic
+H018389,0,Female,9,grad_school,Excellent,8,NH_White
+H018723,1,Male,14,some_college,Excellent,4,NH_White
+H018762,0,Male,13,some_college,Excellent,2,Hispanic
+H018779,0,Female,6,college_grad,Very Good,25,NH_White
+H018793,0,Female,2,some_college,Worse,6,NH_White
+H019091,0,Male,3,college_grad,Excellent,2,NH_White
+H019351,0,Female,5,grad_school,Excellent,1,NH_White
+H019440,0,Female,5,some_college,Excellent,13,NH_White
+H019472,0,Male,9,college_grad,Excellent,3,NH_White
+H019477,1,Female,7,some_college,Very Good,14,Other
+H019546,0,Female,12,college_grad,Excellent,10,NH_White
+H019594,0,Female,6,some_college,Excellent,5,Hispanic
+H019709,0,Male,11,college_grad,Excellent,3,Asian
+H019812,0,Female,1,college_grad,Excellent,11,NH_White
+H019904,0,Male,4,hs_grad,Worse,12,Asian
+H019951,0,Male,9,some_college,Excellent,29,NH_Black
+H020014,0,Male,8,college_grad,Very Good,11,NH_White
+H020024,0,Female,10,college_grad,Excellent,7,NH_White
+H020054,0,Female,4,grad_school,Very Good,3,NH_White
+H020104,0,Male,2,grad_school,Excellent,2,NH_White
+H020304,0,Female,13,grad_school,Very Good,1,Hispanic
+H020515,1,Female,11,college_grad,Very Good,11,Other
+H020541,0,Male,3,grad_school,Excellent,1,NH_White
+H020551,0,Male,14,grad_school,Excellent,1,NH_White
+H020615,0,Female,12,grad_school,Worse,13,Asian
+H020628,0,Female,6,some_college,Excellent,12,NH_Black
+H020717,1,Male,2,hs_grad,Excellent,2,NH_White
+H020919,0,Female,8,grad_school,Excellent,1,NH_White
+H021212,0,Female,6,some_college,Excellent,2,NH_White
+H021227,0,Female,2,some_college,Excellent,9,Other
+H021258,1,Female,4,grad_school,Very Good,20,NH_White
+H021291,0,Female,12,grad_school,Excellent,1,Asian
+H021324,0,Female,8,college_grad,Excellent,1,NH_White
+H021401,0,Male,8,some_college,Very Good,9,NH_White
+H021523,0,Male,2,some_college,Excellent,2,NH_White
+H021787,0,Female,11,some_college,Very Good,18,NH_White
+H021875,0,Female,8,grad_school,Very Good,8,NH_White
+H021958,0,Male,7,college_grad,Excellent,2,NH_White
+H022044,0,Female,2,college_grad,Excellent,5,NH_White
+H022398,1,Female,10,grad_school,Excellent,8,NH_White
+H022563,0,Male,5,grad_school,Excellent,9,NH_White
+H023152,0,Female,6,grad_school,Excellent,5,Asian
+H023156,0,Male,14,some_college,Excellent,2,NH_White
+H023175,0,Female,10,college_grad,Excellent,9,NH_White
+H023203,0,Male,6,some_college,Very Good,12,NH_White
+H023619,0,Male,8,grad_school,Excellent,17,NH_White
+H023664,0,Female,2,hs_grad,Very Good,16,NH_White
+H023673,0,Male,1,grad_school,Excellent,6,Asian
+H023769,1,Male,9,some_college,Excellent,3,NH_White
+H023793,0,Female,14,some_college,Very Good,7,NH_White
+H023822,0,Female,12,some_college,Excellent,3,NH_White
+H023856,0,Female,7,no_hs_diploma,Excellent,15,Hispanic
+H023899,0,Male,2,no_hs_diploma,Excellent,7,NH_White
+H023905,0,Male,11,college_grad,Excellent,1,NH_White
+H023934,0,Female,14,college_grad,Excellent,1,Other
+H023942,0,Female,4,grad_school,Excellent,4,NH_White
+H023987,0,Male,6,college_grad,Excellent,8,NH_White
+H024080,0,Male,14,grad_school,Excellent,2,Hispanic
+H024244,0,Male,4,some_college,Worse,18,NH_White
+H024469,0,Male,12,some_college,Very Good,4,NH_Black
+H024567,0,Male,7,hs_grad,Worse,17,NH_White
+H024794,0,Female,4,hs_grad,Worse,3,Other
+H024817,0,Male,8,some_college,Very Good,7,NH_White
+H024833,1,Female,10,grad_school,Excellent,10,NH_White
+H024921,0,Male,13,some_college,Very Good,13,NH_White
+H024931,0,Female,3,college_grad,Excellent,3,NH_White
+H024958,0,Male,12,grad_school,Very Good,3,NH_White
+H024974,0,Female,8,some_college,Excellent,1,NH_White
+H025153,0,Female,4,college_grad,Excellent,19,NH_White
+H025331,0,Male,12,grad_school,Very Good,16,NH_White
+H025381,0,Female,1,college_grad,Excellent,3,NH_White
+H025404,0,Female,13,college_grad,Excellent,2,NH_White
+H025662,0,Female,3,hs_grad,Excellent,4,NH_White
+H025740,0,Male,12,college_grad,Excellent,4,NH_White
+H025860,0,Female,6,some_college,Excellent,3,NH_White
+H026408,0,Female,9,grad_school,Excellent,7,NH_White
+H026528,0,Male,13,grad_school,Excellent,5,NH_White
+H026534,0,Male,3,some_college,Very Good,10,NH_White
+H026544,0,Female,14,college_grad,Very Good,7,NH_White
+H026566,1,Female,10,some_college,Excellent,7,NH_Black
+H026808,0,Male,3,some_college,Very Good,5,NH_White
+H026843,1,Male,8,college_grad,Excellent,14,NH_White
+H026883,1,Male,12,some_college,Very Good,22,NH_White
+H026977,0,Female,11,hs_grad,Very Good,13,Other
+H027087,0,Female,4,college_grad,Excellent,6,Other
+H027136,0,Female,12,some_college,Worse,7,NH_White
+H027159,0,Male,8,college_grad,Very Good,2,NH_White
+H027251,0,Male,14,college_grad,Very Good,4,NH_White
+H027259,0,Male,11,college_grad,Very Good,8,Asian
+H027675,0,Male,13,college_grad,Excellent,3,NH_White
+H027932,0,Male,13,college_grad,Excellent,8,NH_White
+H027969,0,Male,12,college_grad,Excellent,6,NH_White
+H028004,0,Male,12,grad_school,Excellent,2,NH_White
+H028047,0,Male,14,grad_school,Excellent,4,NH_White
+H028058,0,Male,1,grad_school,Excellent,7,NH_White
+H028124,1,Female,11,no_hs_diploma,Excellent,15,Asian
+H028249,0,Male,5,some_college,Excellent,1,NH_White
+H028280,0,Male,11,grad_school,Very Good,1,NH_White
+H028467,0,Female,8,some_college,Excellent,5,NH_White
+H028587,0,Male,6,hs_grad,Worse,4,NH_White
+H028667,0,Female,13,college_grad,Excellent,2,NH_White
+H028840,0,Female,8,some_college,Excellent,8,NH_White
+H028899,0,Female,1,some_college,Excellent,5,NH_White
+H028941,1,Male,4,some_college,Worse,24,NH_White
+H029072,0,Male,4,college_grad,Excellent,2,NH_White
+H029084,0,Male,4,college_grad,Very Good,4,NH_White
+H029180,0,Male,4,some_college,Worse,18,NH_White
+H029269,0,Female,4,grad_school,Excellent,4,NH_White
+H029618,1,Female,6,college_grad,Excellent,17,NH_White
+H029762,0,Female,12,grad_school,Excellent,6,NH_White
+H029852,0,Male,5,grad_school,Excellent,9,Asian
+H030093,0,Male,14,hs_grad,Excellent,5,NH_White
+H030162,0,Female,14,college_grad,Excellent,5,NH_White
+H030436,0,Female,8,college_grad,Very Good,2,NH_White
+H030705,0,Female,1,college_grad,Very Good,5,NH_White
+H030888,0,Female,13,some_college,Very Good,9,NH_Black
+H031135,0,Female,2,some_college,Excellent,1,Hispanic
+H031136,0,Male,2,some_college,Excellent,7,NH_White
+H031157,0,Female,7,some_college,Very Good,4,NH_White
+H031216,0,Male,14,some_college,Worse,3,Hispanic
+H031250,0,Male,5,hs_grad,Worse,4,Hispanic
+H031281,0,Male,2,college_grad,Excellent,9,NH_White
+H031403,0,Male,10,college_grad,Worse,16,NH_White
+H031596,0,Female,10,hs_grad,Excellent,4,Asian
+H031694,1,Female,9,grad_school,Excellent,16,NH_White
+H031871,0,Male,10,some_college,Excellent,7,NH_White
+H032328,0,Female,12,college_grad,Very Good,1,Hispanic
+H032401,0,Female,10,hs_grad,Excellent,10,NH_White
+H032405,0,Male,7,grad_school,Very Good,1,Asian
+H032589,0,Male,3,college_grad,Excellent,1,NH_White
+H032943,0,Male,7,some_college,Very Good,11,NH_White
+H033448,0,Female,2,grad_school,Excellent,1,NH_White
+H033557,1,Female,11,hs_grad,Very Good,17,NH_White
+H033603,0,Female,3,college_grad,Excellent,6,NH_White
+H033605,0,Male,6,grad_school,Excellent,7,Asian
+H033709,0,Female,9,some_college,Very Good,1,Asian
+H033762,0,Male,13,grad_school,Excellent,7,Asian
+H034006,0,Female,12,grad_school,Excellent,5,NH_White
+H034017,0,Female,1,grad_school,Excellent,4,NH_White
+H034151,0,Female,12,grad_school,Very Good,6,NH_White
+H034183,1,Male,3,some_college,Worse,12,NH_Black
+H034284,1,Male,12,college_grad,Excellent,1,Other
+H034696,0,Male,6,some_college,Worse,3,NH_Black
+H034751,0,Female,7,hs_grad,Excellent,10,NH_White
+H034890,1,Male,14,some_college,Worse,11,NH_White
+H034916,0,Male,4,some_college,Very Good,25,Other
+H035168,0,Male,8,some_college,Very Good,3,Other
+H035178,0,Female,1,grad_school,Excellent,1,NH_White
+H035240,0,Male,7,no_hs_diploma,Worse,3,Hispanic
+H035359,0,Male,14,some_college,Worse,20,NH_White
+H035469,0,Female,2,grad_school,Very Good,4,NH_White
+H035553,0,Female,4,no_hs_diploma,Excellent,4,NH_White
+H035588,0,Female,13,some_college,Excellent,6,NH_White
+H035712,0,Female,2,hs_grad,Very Good,3,Other
+H035936,0,Male,8,no_hs_diploma,Excellent,4,NH_Black
+H035993,0,Female,6,hs_grad,Very Good,11,NH_White
+H036036,0,Female,7,no_hs_diploma,Worse,7,Asian
+H036127,0,Female,10,some_college,Very Good,5,NH_Black
+H036276,0,Male,4,college_grad,Excellent,1,Hispanic
+H036288,0,Male,12,college_grad,Excellent,5,NH_White
+H036506,1,Female,1,hs_grad,Excellent,11,NH_Black
+H036541,0,Female,2,some_college,Very Good,6,Hispanic
+H036775,0,Male,12,college_grad,Excellent,3,NH_White
+H036974,0,Female,9,no_hs_diploma,Very Good,1,Hispanic
+H036979,0,Male,10,grad_school,Worse,14,NH_White
+H037105,0,Male,13,grad_school,Very Good,12,Other
+H037349,0,Female,7,some_college,Excellent,4,NH_White
+H037577,1,Male,13,some_college,Very Good,9,NH_White
+H037718,0,Female,12,college_grad,Excellent,8,NH_White
+H037791,0,Male,5,college_grad,Excellent,4,NH_White
+H037799,0,Female,10,college_grad,Very Good,12,NH_White
+H037892,0,Female,14,hs_grad,Very Good,15,NH_White
+H037925,0,Male,2,no_hs_diploma,Excellent,3,Hispanic
+H038145,0,Female,14,grad_school,Excellent,8,NH_White
+H038168,1,Male,14,some_college,Very Good,7,NH_Black
+H038211,0,Female,1,college_grad,Excellent,2,NH_White
+H038275,0,Male,1,grad_school,Excellent,17,NH_White
+H038357,0,Female,11,college_grad,Very Good,22,NH_White
+H038476,1,Male,3,some_college,Very Good,18,NH_White
+H038593,0,Female,8,college_grad,Excellent,5,Hispanic
+H038602,0,Female,5,some_college,Worse,6,NH_White
+H038663,0,Female,9,college_grad,Excellent,1,Other
+H038791,1,Male,2,hs_grad,Worse,14,NH_Black
+H038979,0,Male,9,no_hs_diploma,Excellent,13,Other
+H038982,0,Female,4,no_hs_diploma,Worse,5,Hispanic
+H039012,0,Female,4,hs_grad,Excellent,9,NH_White
+H039033,1,Female,13,some_college,Excellent,9,Other
+H039277,0,Male,1,college_grad,Excellent,6,NH_White
+H039280,0,Male,12,some_college,Worse,8,Hispanic
+H039303,0,Male,12,grad_school,Worse,2,NH_White
+H039473,0,Female,13,some_college,Very Good,12,NH_White
+H039535,0,Male,13,college_grad,Excellent,4,NH_White
+H039584,0,Female,11,college_grad,Excellent,1,NH_White
+H039915,1,Female,11,some_college,Worse,8,NH_White
+H039981,1,Female,11,some_college,Worse,9,NH_White
+H039984,0,Female,13,grad_school,Very Good,10,NH_White
+H040104,0,Male,4,grad_school,Excellent,5,NH_White
+H040205,0,Male,1,grad_school,Very Good,10,NH_White
+H040308,1,Female,3,college_grad,Excellent,16,NH_White
+H040529,0,Male,1,some_college,Very Good,22,Other
+H040580,0,Male,1,grad_school,Excellent,7,Asian
+H040619,0,Male,14,grad_school,Very Good,6,NH_White
+H040752,0,Male,12,some_college,Excellent,9,NH_White
+H041068,0,Female,13,college_grad,Excellent,4,NH_White
+H041099,0,Female,11,college_grad,Excellent,14,NH_White
+H041119,0,Female,1,college_grad,Excellent,8,NH_White
+H041314,0,Male,1,some_college,Excellent,1,Other
+H041416,0,Male,10,hs_grad,Very Good,13,NH_White
+H041490,0,Female,13,grad_school,Excellent,1,NH_White
+H041878,0,Male,8,some_college,Very Good,8,NH_White
+H041898,1,Male,12,college_grad,Excellent,2,NH_Black
+H041924,1,Male,12,some_college,Excellent,5,Hispanic
+H041955,0,Female,7,some_college,Excellent,8,NH_White
+H042030,0,Female,10,hs_grad,Very Good,5,Hispanic
+H042123,0,Female,12,college_grad,Excellent,13,NH_White
+H042282,0,Female,14,grad_school,Excellent,1,Asian
+H042466,0,Male,14,grad_school,Excellent,9,NH_White
+H042521,0,Female,8,no_hs_diploma,Worse,6,NH_White
+H042617,1,Male,14,no_hs_diploma,Worse,8,NH_Black
+H042692,0,Male,12,some_college,Very Good,2,NH_Black
+H042745,0,Female,6,hs_grad,Excellent,5,Hispanic
+H042851,0,Female,3,college_grad,Excellent,4,NH_White
+H042867,0,Male,4,some_college,Excellent,5,Other
+H042969,0,Female,14,grad_school,Excellent,4,Hispanic
+H043034,0,Male,7,grad_school,Very Good,19,NH_White
+H043138,0,Male,7,college_grad,Excellent,12,NH_White
+H043181,0,Female,3,some_college,Excellent,9,Other
+H043371,0,Female,7,grad_school,Excellent,7,NH_White
+H043563,0,Female,5,some_college,Excellent,4,NH_White
+H043572,0,Male,13,hs_grad,Worse,14,NH_White
+H043806,0,Female,3,grad_school,Very Good,13,NH_White
+H043884,0,Male,1,some_college,Excellent,4,NH_White
+H043895,0,Male,4,no_hs_diploma,Very Good,4,Hispanic
+H044110,0,Male,6,some_college,Excellent,2,NH_White
+H044170,0,Male,1,some_college,Excellent,7,NH_White
+H044228,1,Female,7,college_grad,Excellent,26,NH_White
+H044242,1,Female,13,some_college,Very Good,8,NH_White
+H044383,1,Male,14,hs_grad,Worse,15,NH_White
+H044440,0,Male,2,some_college,Excellent,8,Other
+H044478,1,Male,7,some_college,Excellent,1,Hispanic
+H044569,1,Male,12,some_college,Worse,19,NH_White
+H044725,0,Female,9,grad_school,Very Good,13,NH_White
+H044757,0,Male,13,grad_school,Worse,2,Asian
+H044794,0,Male,14,some_college,Worse,1,Hispanic
+H044901,0,Male,10,no_hs_diploma,Very Good,21,NH_White
+H044993,0,Female,14,college_grad,Very Good,5,NH_White
+H045196,1,Female,2,college_grad,Very Good,14,NH_White
+H045307,1,Female,2,hs_grad,Worse,20,Hispanic
+H045309,0,Female,3,grad_school,Excellent,2,NH_White
+H045421,0,Male,10,hs_grad,Excellent,10,NH_White
+H045514,1,Male,1,some_college,Very Good,18,NH_White
+H045560,0,Male,7,college_grad,Worse,5,NH_White
+H045584,0,Female,2,some_college,Very Good,2,NH_White
+H045638,0,Female,14,some_college,Excellent,10,NH_White
+H045799,1,Female,12,college_grad,Very Good,14,Hispanic
+H045969,0,Male,7,college_grad,Excellent,8,NH_White
+H046127,0,Female,14,grad_school,Excellent,4,NH_White
+H046329,0,Male,11,hs_grad,Excellent,5,Hispanic
+H046388,0,Female,12,some_college,Excellent,1,NH_Black
+H046650,0,Female,9,college_grad,Excellent,3,NH_White
+H047026,0,Male,1,grad_school,Very Good,5,NH_White
+H047131,0,Male,7,college_grad,Excellent,1,Asian
+H047184,0,Female,12,college_grad,Excellent,1,NH_White
+H047391,0,Female,12,college_grad,Excellent,2,NH_White
+H047471,1,Male,11,some_college,Worse,16,Hispanic
+H047553,0,Female,6,college_grad,Worse,13,NH_Black
+H047653,0,Male,10,grad_school,Excellent,15,NH_White
+H047739,0,Male,13,hs_grad,Excellent,6,Hispanic
+H047819,0,Male,5,some_college,Very Good,2,Hispanic
+H047866,1,Female,13,some_college,Worse,14,NH_White
+H047876,0,Male,11,hs_grad,Excellent,5,Hispanic
+H047889,0,Female,14,college_grad,Excellent,13,NH_White
+H047893,0,Female,11,some_college,Very Good,13,NH_White
+H047964,0,Male,13,some_college,Excellent,6,NH_White
+H048230,0,Male,1,grad_school,Excellent,7,NH_White
+H048334,0,Male,9,hs_grad,Very Good,6,NH_White
+H048383,0,Female,11,grad_school,Excellent,1,NH_White
+H048398,0,Male,1,some_college,Very Good,8,NH_White
+H048400,0,Female,8,some_college,Excellent,4,NH_White
+H048769,0,Male,14,grad_school,Excellent,5,NH_White
+H048904,0,Female,1,some_college,Excellent,16,NH_White
+H049035,1,Female,14,hs_grad,Excellent,13,Other
+H049049,0,Male,5,college_grad,Worse,15,Other
+H049065,0,Male,1,college_grad,Excellent,3,Other
+H049144,0,Male,12,grad_school,Worse,5,NH_White
+H049254,0,Male,9,some_college,Very Good,12,Other
+H049288,0,Female,10,hs_grad,Worse,15,NH_White
+H049328,1,Male,14,some_college,Worse,12,NH_White
+H049413,0,Male,1,hs_grad,Very Good,9,NH_White
+H049930,0,Male,12,college_grad,Very Good,15,NH_White
+H049988,0,Male,12,college_grad,Worse,5,Asian
+H050122,0,Female,11,college_grad,Very Good,17,Hispanic
+H050123,0,Female,12,some_college,Worse,8,Other
+H050306,0,Male,4,grad_school,Excellent,3,NH_White
+H050486,0,Male,14,hs_grad,Excellent,8,NH_White
+H050545,0,Male,2,college_grad,Excellent,1,Other
+H050659,0,Female,8,grad_school,Very Good,4,NH_White
+H051329,0,Male,12,college_grad,Excellent,8,Hispanic
+H051488,0,Female,3,college_grad,Excellent,9,NH_White
+H051830,0,Male,8,grad_school,Very Good,12,NH_White
+H051843,1,Female,2,hs_grad,Excellent,9,NH_White
+H052012,0,Male,14,college_grad,Excellent,1,NH_White
+H052106,0,Male,2,some_college,Very Good,7,Hispanic
+H052177,0,Male,9,college_grad,Excellent,3,NH_White
+H052259,0,Female,11,grad_school,Very Good,7,Asian
+H052464,0,Female,9,hs_grad,Excellent,3,NH_White
+H052484,0,Male,10,some_college,Very Good,4,NH_White
+H052612,0,Female,11,grad_school,Excellent,1,NH_White
+H052930,0,Male,3,hs_grad,Excellent,18,NH_White
+H053025,0,Female,11,college_grad,Excellent,12,NH_White
+H053093,0,Female,11,hs_grad,Worse,12,NH_Black
+H053203,0,Female,8,college_grad,Very Good,23,NH_White
+H053315,0,Male,11,some_college,Worse,14,Hispanic
+H053678,0,Female,11,college_grad,Excellent,5,NH_White
+H054027,0,Male,11,college_grad,Excellent,2,NH_White
+H054052,1,Female,13,hs_grad,Very Good,9,NH_White
+H054549,0,Male,8,college_grad,Worse,6,Other
+H054836,1,Female,11,some_college,Worse,18,NH_White
+H054858,0,Female,12,some_college,Worse,25,NH_White
+H055053,1,Female,7,some_college,Excellent,16,Other
+H055141,0,Male,10,some_college,Very Good,6,Hispanic
+H055277,0,Male,13,grad_school,Excellent,2,NH_Black
+H055310,0,Female,6,some_college,Excellent,10,Other
+H055460,0,Male,7,grad_school,Excellent,11,Hispanic
+H055476,0,Female,8,some_college,Worse,2,NH_Black
+H055631,0,Female,2,grad_school,Excellent,2,NH_White
+H055723,0,Female,11,college_grad,Very Good,5,NH_White
+H055817,0,Female,12,grad_school,Very Good,14,Hispanic
+H055915,0,Male,6,grad_school,Excellent,3,NH_White
+H056087,0,Male,2,hs_grad,Excellent,2,Hispanic
+H056154,0,Female,12,some_college,Worse,17,NH_White
+H056305,0,Female,3,some_college,Excellent,11,NH_White
+H056484,0,Female,8,college_grad,Very Good,2,NH_White
+H056544,0,Female,2,some_college,Very Good,4,NH_White
+H056633,0,Female,5,college_grad,Excellent,3,Hispanic
+H056712,0,Female,2,grad_school,Excellent,7,NH_White
+H056752,1,Female,5,some_college,Excellent,4,NH_White
+H056854,0,Female,11,grad_school,Excellent,1,Asian
+H056947,0,Female,3,some_college,Excellent,13,Hispanic
+H057409,0,Female,14,college_grad,Worse,7,NH_White
+H057679,0,Female,2,hs_grad,Very Good,9,Asian
+H057730,0,Male,2,college_grad,Excellent,6,NH_White
+H057797,0,Male,1,some_college,Very Good,6,Other
+H058038,1,Female,8,some_college,Very Good,11,NH_White
+H058185,1,Male,8,some_college,Very Good,5,Hispanic
+H058212,0,Male,6,grad_school,Very Good,9,NH_White
+H058517,0,Male,3,college_grad,Very Good,3,NH_White
+H058528,1,Female,1,college_grad,Excellent,9,NH_White
+H058633,0,Male,2,grad_school,Excellent,5,Other
+H058702,0,Female,12,college_grad,Very Good,16,NH_White
+H058786,0,Female,8,college_grad,Very Good,14,NH_White
+H058974,0,Female,10,college_grad,Very Good,2,NH_White
+H059007,1,Female,7,grad_school,Excellent,4,NH_White
+H059010,0,Female,10,college_grad,Excellent,1,Other
+H059434,1,Male,10,some_college,Excellent,3,NH_Black
+H059819,0,Male,9,college_grad,Worse,2,NH_Black
+H059904,1,Female,11,grad_school,Very Good,23,NH_White
+H059917,0,Female,14,college_grad,Very Good,2,NH_White
+H060143,0,Male,5,grad_school,Excellent,3,NH_White
+H060400,0,Male,10,some_college,Excellent,15,Hispanic
+H060530,0,Male,1,some_college,Excellent,6,Hispanic
+H060603,0,Male,8,hs_grad,Excellent,17,NH_White
+H060628,0,Female,1,some_college,Excellent,18,NH_White
+H060658,0,Male,4,grad_school,Excellent,5,NH_White
+H060786,1,Male,11,no_hs_diploma,Worse,23,Hispanic
+H060899,0,Male,9,college_grad,Excellent,2,NH_White
+H060932,0,Female,10,some_college,Worse,17,NH_White
+H060981,0,Male,1,some_college,Excellent,13,Hispanic
+H060994,0,Female,2,some_college,Excellent,9,NH_White
+H061171,0,Male,8,some_college,Worse,23,NH_White
+H061490,1,Male,11,some_college,Excellent,3,NH_Black
+H061514,0,Female,6,college_grad,Very Good,12,NH_White
+H061642,0,Female,11,grad_school,Excellent,5,NH_White
+H061722,0,Male,7,grad_school,Worse,4,NH_White
+H061823,0,Female,6,some_college,Excellent,10,NH_White
+H061824,0,Male,3,hs_grad,Excellent,11,NH_White
+H061831,0,Male,13,grad_school,Excellent,6,NH_White
+H062016,0,Female,2,some_college,Excellent,2,Other
+H062031,0,Male,9,no_hs_diploma,Excellent,7,Hispanic
+H062156,1,Male,14,college_grad,Worse,6,NH_White
+H062424,0,Male,6,college_grad,Worse,6,NH_White
+H062433,0,Male,13,some_college,Excellent,7,Hispanic
+H062913,0,Male,7,grad_school,Excellent,5,NH_White
+H063055,0,Male,7,some_college,Excellent,6,Other
+H063120,0,Female,9,college_grad,Excellent,3,NH_White
+H063193,0,Female,11,grad_school,Excellent,12,NH_White
+H063390,0,Female,13,grad_school,Excellent,8,NH_White
+H063407,0,Female,9,college_grad,Excellent,5,NH_Black
+H063413,0,Female,14,hs_grad,Worse,14,NH_White
+H063454,0,Female,12,grad_school,Very Good,10,NH_White
+H063497,0,Female,1,college_grad,Excellent,4,NH_White
+H063916,0,Male,12,hs_grad,Worse,9,NH_Black
+H064318,0,Female,9,hs_grad,Very Good,9,Other
+H064385,0,Female,3,some_college,Excellent,12,Hispanic
+H064535,1,Male,12,some_college,Very Good,26,Other
+H064657,0,Female,7,hs_grad,Excellent,1,Hispanic
+H064686,0,Male,8,college_grad,Excellent,4,NH_White
+H064699,0,Female,8,college_grad,Excellent,2,NH_White
+H064710,1,Male,9,college_grad,Very Good,3,NH_White
+H065134,0,Male,7,some_college,Excellent,5,NH_White
+H065694,1,Male,5,some_college,Excellent,9,NH_White
+H065881,1,Female,1,no_hs_diploma,Worse,22,NH_White
+H065910,0,Male,11,some_college,Very Good,10,NH_White
+H065955,0,Male,11,grad_school,Very Good,8,NH_White
+H066297,0,Male,12,hs_grad,Excellent,5,NH_White
+H066319,1,Female,11,college_grad,Excellent,17,NH_White
+H066351,0,Male,9,some_college,Excellent,9,NH_White
+H066377,0,Male,14,college_grad,Very Good,21,NH_White
+H066470,0,Male,3,college_grad,Excellent,9,NH_White
+H066548,0,Female,9,college_grad,Worse,13,Hispanic
+H066640,1,Female,5,no_hs_diploma,Very Good,21,Other
+H066744,1,Female,11,hs_grad,Worse,19,NH_White
+H066779,0,Male,2,grad_school,Very Good,4,Hispanic
+H066965,0,Female,2,hs_grad,Very Good,7,NH_White
+H067080,0,Male,7,grad_school,Excellent,7,NH_White
+H067179,0,Female,5,hs_grad,Excellent,1,NH_White
+H067215,0,Female,14,hs_grad,Worse,6,Hispanic
+H067229,0,Female,4,some_college,Excellent,2,NH_White
+H067272,0,Male,7,grad_school,Excellent,8,NH_White
+H067398,0,Male,11,college_grad,Excellent,4,Other
+H067509,1,Male,12,some_college,Worse,9,Other
+H067545,1,Male,12,no_hs_diploma,Excellent,7,Hispanic
+H067731,1,Male,8,grad_school,Very Good,11,NH_White
+H067745,1,Male,6,college_grad,Excellent,11,Asian

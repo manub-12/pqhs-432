@@ -1,0 +1,6 @@
+"0","glance(modelY) |>"
+"0","  mutate(df = nobs - df.residual - 1) |>"
+"0","  mutate(R2 = modelY_lrm$stats[[""R2""]]) |>"
+"0","  mutate(C = modelY_lrm$stats[[""C""]]) |>"
+"0","  select(R2, C, AIC, BIC, df, df.residual, nobs) |>"
+"0","  kable(digits = 3, caption = ""Model Y Fit Statistics"")"

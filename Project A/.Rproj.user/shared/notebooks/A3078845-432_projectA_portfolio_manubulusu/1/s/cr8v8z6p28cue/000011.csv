@@ -1,0 +1,1 @@
+"0","plot(spearman2(depr == ""Yes"" ~ sex + age + employed + sleep_trbl, data = studysample_i))"

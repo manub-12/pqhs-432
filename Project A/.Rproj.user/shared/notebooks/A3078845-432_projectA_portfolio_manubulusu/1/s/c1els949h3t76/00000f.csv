@@ -1,0 +1,8 @@
+"0","d <- datadist(studysample_i)"
+"0","options(datadist=""d"")"
+"0",""
+"0","# Fitting modelY with glm"
+"0","modelY <- glm(depr == ""Yes"" ~ sex + age + employed + sleep_trbl, data = studysample_i, family=""binomial""(link = ""logit""))"
+"0",""
+"0","# Fitting modelY with lrm"
+"0","modelY_lrm <- lrm(depr == ""Yes"" ~ sex + age + employed + sleep_trbl, data = studysample_i, x = TRUE, y = TRUE)"

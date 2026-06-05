@@ -1,0 +1,24 @@
+"0","model_performance(m20)"
+"1","[31mCan't calculate log-loss.
+[39m"
+"2","Can't calculate proper scoring rules for ordinal,
+  multinomial or cumulative link models.
+"
+"1","[34m# Indices of model performance[39m
+
+AIC      |     AICc |      BIC | Nagelkerke's R2 |  RMSE | Sigma
+----------------------------------------------------------------
+2892.571 | 2892.766 | 2949.954 |           0.040 | 1.893 | 1.457
+"
+"0","model_performance(m22)"
+"1","[31mCan't calculate log-loss.
+[39m"
+"2","Can't calculate proper scoring rules for ordinal,
+  multinomial or cumulative link models.
+"
+"1","[34m# Indices of model performance[39m
+
+AIC      |     AICc |      BIC |    R2 | R2 (adj.) |  RMSE | Sigma
+------------------------------------------------------------------
+2903.150 | 2903.776 | 3007.484 | 0.019 |     0.019 | 0.461 | 1.461
+"

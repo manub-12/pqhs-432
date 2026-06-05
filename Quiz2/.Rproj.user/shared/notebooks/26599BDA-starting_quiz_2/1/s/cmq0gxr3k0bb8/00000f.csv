@@ -1,0 +1,20 @@
+"0","m22 <- multinom(satfin ~ female + partyid + kids + wordsum, data = data6)"
+"1","# weights: "
+"1"," "
+"1","33"
+"1"," ("
+"1",""
+"1","20"
+"1",""
+"1"," variable)
+"
+"1","initial  value 1496.309937 
+"
+"1","iter  10 value 1440.763227
+"
+"1","iter  20 value 1431.777808
+"
+"1","final  value 1431.575039 
+"
+"1","converged
+"

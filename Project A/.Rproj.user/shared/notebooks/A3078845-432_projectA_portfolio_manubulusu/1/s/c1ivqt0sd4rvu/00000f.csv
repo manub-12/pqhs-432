@@ -1,0 +1,4 @@
+"0","dd <- datadist(studysample)"
+"0","options(datadist = ""dd"")"
+"0",""
+"0","modelB_ols <- ols(log_sbp ~ rcs(age, 5) + sex + age %ia% sex + phys_act + rep_health, data = studysample, x = TRUE, y = TRUE)"

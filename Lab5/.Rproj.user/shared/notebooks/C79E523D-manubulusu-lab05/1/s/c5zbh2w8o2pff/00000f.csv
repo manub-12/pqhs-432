@@ -1,0 +1,3 @@
+"0","hbp3024_1 <- hbp3024 |>"
+"0","  filter(practice %in% c(""Elm"", ""King"")) |>"
+"0","  select(record, age, sex, practice, race, insurance, tobacco, sbp, dbp, weight, height)"

@@ -1,0 +1,3 @@
+"0","tidy(modelY, exponentiate = TRUE, conf.int = TRUE, conf.level = 0.90) |>"
+"0","    select(term, estimate, conf.low, conf.high, std.error, p.value) |>"
+"0","    kable(caption=""modelY Coefficient Estimates"", digits = 3)"

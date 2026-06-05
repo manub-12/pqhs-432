@@ -1,0 +1,4 @@
+"0","tidy(modelA, conf.int = TRUE, conf.level = 0.90) |>"
+"0","  select(term, estimate, se = std.error, low90 = conf.low, "
+"0","         high90 = conf.high, p = p.value) |>"
+"0","  kable(digits = 3, caption = ""Model A Coefficient Estimates"")"

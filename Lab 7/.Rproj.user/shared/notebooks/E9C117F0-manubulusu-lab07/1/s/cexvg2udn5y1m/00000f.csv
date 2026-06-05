@@ -1,0 +1,6 @@
+"0","d <- datadist(nh_1500)"
+"0","options(datadist = ""d"")"
+"0",""
+"0","mod3a_lrm <- lrm(health ~ age + waist + smk100, data = nh_1500, x = TRUE, y = TRUE)"
+"0",""
+"0","mod3b_lrm <- lrm(health ~ waist + smk100, data = nh_1500, x = TRUE, y = TRUE)"

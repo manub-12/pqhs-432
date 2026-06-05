@@ -1,0 +1,1 @@
+"0","modelB <- lm(log_sbp ~ rcs(age, 5) + sex + age %ia% sex + phys_act + rep_health, data = studysample)"

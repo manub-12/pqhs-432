@@ -1,0 +1,8 @@
+"0","fit1 <- lm(sbp_tr ~ insurance * acearb, data = hbp3024_1)"
+"0",""
+"0","model_parameters(fit1, ci = 0.90) |> "
+"0","  select(Parameter, Coefficient, CI, CI_low, CI_high) |> "
+"0","  gt() |> "
+"0","  fmt_number(columns = -c(CI), decimals = 2) |> "
+"0","  tab_options(table.font.size = 24) |>"
+"0","  tab_header(title=""fit1 Coefficient Estimates"")"

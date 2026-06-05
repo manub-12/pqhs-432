@@ -1,0 +1,1 @@
+"0","m20 <- polr(satfin ~ female + partyid + kids + wordsum, data = data6, Hess = TRUE)"

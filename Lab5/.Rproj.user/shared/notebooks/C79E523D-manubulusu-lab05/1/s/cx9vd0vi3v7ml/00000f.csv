@@ -1,0 +1,6 @@
+"0","hbp3024_1 <- hbp3024_1 |>"
+"0","  mutate(across(c(""sex"",""practice"", ""race"",""insurance"", ""tobacco"", ""bmi_category""), as.factor)) |>"
+"0","  mutate(across(record, as.character)) |>"
+"0","  mutate(bmi_category = fct_relevel(bmi_category,"
+"0","                                    ""Underweight"", ""Healthy Weight"", ""Overweight"", ""Obesity""))"
+"0","  "

@@ -1,0 +1,1 @@
+"0","fit8 <- glm(bullied == 1 ~ female + race_eth + height + bodyimage + sh_ideas + grades + activity + n_support + wf_system, family = binomial(link = ""logit""), data = q8_i)"

@@ -1,0 +1,15 @@
+"0","nh_design <-"
+"0","  svydesign("
+"0","    id = ~ SEQN,"
+"0","    weights = ~ wtint2yr,"
+"0","    data = nh3143"
+"0","  )"
+"0",""
+"0","nh_design <- update(nh_design, one = 1)"
+"0",""
+"0","nh_design"
+"1","Independent Sampling design"
+"1"," (with replacement)
+"
+"1","update(nh_design, one = 1)
+"

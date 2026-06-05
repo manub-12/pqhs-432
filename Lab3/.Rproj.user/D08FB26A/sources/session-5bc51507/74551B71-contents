@@ -1,0 +1,379 @@
+---
+title: "Predictors of Poor Mental Health and Depression Diagnoses in Ohio Residents"
+subtitle: "Using the BFRSS Dataset"
+author: "Lydia Mitchell and Manu Bulusu"
+date: last-modified
+format: 
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+    date-format: iso
+    theme: lux  
+---
+
+## R Packages and Setup {.unnumbered}
+
+```{r}
+#| message: false
+#| warning: false
+
+knitr::opts_chunk$set(comment = NA) 
+
+library(janitor) 
+library(haven)
+library(Hmisc)
+library(naniar)
+library(broom)
+library(rms)
+library(car)
+library(knitr)
+library(kableExtra)
+library(mosaic)
+library(tidyverse) 
+
+theme_set(theme_bw()) 
+```
+
+# Data Source
+
+This project will utilize the 2022 CDC Behavioral Risk Factor Surveillance System (BRFSS) dataset (found here: https://www.cdc.gov/brfss/annual_data/annual_2022.html). Collected via telephone interview, the data consists of information about the non-institutionalized U.S. adult population regarding health-risk behaviors, chronic health conditions, and the use of preventive services.
+
+We were able to obtain an ASCII file containing the data directly from the aforementioned URL, which we then read into R and tided below.
+
+# The Subjects
+
+According to the CDC, both a landline telephone- and cellular telephone based survey was administered to randomly selected adults in households with access to either of the two mediums of communication. Additionally, as stated earlier the population of interest was all non-institutionalized adults living in the U.S.
+
+# Loading and Tidying the Data
+
+## Loading the Raw Data
+
+To load in the data, we unfortunately had to use an approach that was not particularly space- and time-friendly. This was because the data was provided in an ASCII format that needed to be converted into a SAS dataset with specific files provided on the CDC website.
+
+Thus, we downloaded all of the necessary files (which included a SAS format library, format assignment file, and the actual file to convert the ASCII data), and obtained the output dataset using SAS Studio. This .sas7bdat file was properly formatted and contained named rows and columns, so we were able to use it for the project.
+
+The code below uses the read_sas() function from the "haven" package to output our final raw R dataframe.
+
+```{r}
+rawdata <- read_sas('sasdata.sas7bdat')
+```
+
+## Cleaning the Data
+
+### Selecting Variables We'll Use
+
+Next, we selected the variables that we specifically wanted to use for our study. Those were the following: `ADDEPEV3`, `MENTHLTH`, `SLEPTIM1`, `_STATE`, `SEQNO`, `EMPLOY1`, `AVEDRNK3`, `LCSNUMCG`, `_AGE_G`. We also used the `_STATE` variable, which represented state FIPS code, to specifically select for participants from Ohio.
+
+```{r}
+rawdata <- rawdata |>
+ select(ADDEPEV3,MENTHLTH,SLEPTIM1,`_STATE`,SEQNO,EMPLOY1,`_AGE_G`, AVEDRNK3) |>
+  filter(`_STATE` == 39)
+```
+
+### Changing Variable Names
+
+Next, we used the clean_names() function to standardize the format of our variable names. We elected not to specifically rename our variables as we thought their current names could be interpreted without difficulty, and were already short enough.
+
+```{r}
+rawdata <- rawdata |>
+  clean_names()
+```
+
+### Sampling the Data
+
+Next, we took a random sample of 2700 observations from our data set to meet the data requirements of the study. We chose this number as it reliably gave us less than 1200 observations once we further filtered out certain values from the data below. 
+
+```{r}
+set.seed(12)
+rawdata1 <- rawdata |>
+  slice_sample(n = 2700)
+```
+
+### Converting Variable Types
+
+Next, we needed to convert our categorical variables to factors to ensure that they would be properly labeled but still coded to numerical values for later analysis. We did this for the `employ1`, `age_g`, and `addepev3` variables, representing participant employment status, age range, and depressive disorder diagnosis respectively. 
+
+Additionally, we removed the "Don't Know" and "Refused" answers from `addepev3` in order to obtain a binary outcome.
+
+Finally, we removed the 'Don't Know' and 'Refused' answers from `employ1`, `avedrnk3`, `lcsnumcg`, `sleptim1` and `menthlth`, and also converted the value of 88 to 0 in `menthlth` and `avedrnk3` as they corresponded to 'None' (referencing the number of days with poor mental health and average number of drinks per day, respectively).
+
+```{r}
+rawdata1 <- rawdata1 |>
+  filter(!(employ1==9)) |>
+  filter(!(addepev3==9 | addepev3==7)) |>
+  filter(!(menthlth==77 | menthlth==99)) |>
+  filter(!(sleptim1==77 | sleptim1==99)) |> 
+  filter(!(avedrnk3==77 | avedrnk3==99)) |>
+  mutate(avedrnk3=ifelse(avedrnk3==88,0,avedrnk3)) |>
+  mutate(menthlth=ifelse(menthlth==88,0,menthlth)) |>
+  mutate(across(c('employ1', 'age_g', 'addepev3'), as.factor)) |>
+ droplevels() |>
+  mutate(age_g=recode_factor(age_g,
+                      '1'='18-24',
+                      '2'='25-34',
+                      '3'='35-44',
+                      '4'='45-54',
+                      '5'='55-64',
+                      '6'='65+')) |>
+  mutate(employ1=recode_factor(employ1,
+                       '1'='Employed for wages',
+                       '2'='Self-employed',
+                       '3'='Unemployed 1+ years',
+                       '4'='Unemployed <1 year',
+                       '5'='Homemaker',
+                       '6'='Student',
+                       '7'='Retired',
+                       '8'='Unable to Work',
+                       '9'='Refused')) |>
+  mutate(addepev3=recode_factor(addepev3,
+                        '1' = 'Yes',
+                        '2' = 'No',
+                        '7' = 'Dont know',
+                        '9' = 'Refused'))
+```
+
+### Working with Categorical Predictors
+
+Then, we made some changes to our `employ1` variable to fit the data requirements of the study, namely that multi-level categorical variables could have no more than 6 values. To accomplish this, we combined the 'Unemployed 1+ years', 'Unemployed <1 year', and 'Unable to Work` levels into a single 'Unemployed' level. We also used the summary() function (not shown) to see the number of observations in each level to ensure that they met the requirement of at least 30, re-sampling until we fulfilled this.
+
+```{r}
+rawdata1$employ1 <- rawdata1$employ1 |>
+  fct_collapse("Unemployed" = c('Unemployed 1+ years', 
+                                 'Unemployed <1 year',
+                                 'Unable to Work'))
+```
+
+### Arranging the Tibble
+
+Finally, we arranged the columns in our tibble so that the id variable `seqno` was first from the left and represented as a character variable.
+
+```{r}
+rawdata1 <- rawdata1 |>
+  select(seqno, state, avedrnk3, age_g, sleptim1, employ1, addepev3, menthlth) |>
+  mutate(seqno = as.character(seqno))
+```
+
+# The Tidy Tibble
+
+## Listing the Tibble
+
+Now, with our tibble created earlier, we first listed the tibble by typing its name to display our variables of interest.
+
+```{r}
+rawdata1
+```
+
+## Size and Identifiers
+
+As shown above, our tibble contained 1178 observations and 8 columns representing our variables of interest.
+
+Next, to ensure that our id variable `seqno` contained only unique values, we used the n_distinct() function.
+
+```{r}
+n_distinct(rawdata1$seqno)
+```
+
+As shown above, we had 1178 unique values corresponding to all 1178 observations in our tibble.
+
+## Save The Tibble
+
+Finally, we saved our tibble in a .Rds file for easy access later on. We also renamed it to 'projA_brfss' first, to be more descriptive.
+
+```{r}
+projA_brfss <- rawdata1
+write_rds(projA_brfss, file="projA_brfss.Rds")
+```
+
+We then cleared our R environment before reloading only the saved .Rds file, to ensure that we had only the study data and nothing else.
+
+```{r}
+rm(list=ls())
+load('projA_brfss.Rds')
+```
+
+# The Code Book
+
+## Defining the Variables
+
+The data in our final analytic sample *projA_brfss* consist of `r nrow(projA_brfss)` subjects from the 2022 BRFSS who were Ohio residents in whom our outcome variables `addepev3` and `menthlth` were available.
+
+Of the `r nrow(projA_brfss)` subjects, all 1178 have complete data on the variables listed below. 
+
+Our outcome variables are `menthlth`, which is the reported number of days in the past month with poor mental health for the linear regression, and `addepev3`, which is whether or not the subject was diagnosed with a depressive disorder for the logistic regression. There are no missing data in either of these outcomes.
+
+Candidate predictors for my models include `avedrnk3`, `age_g`, `employ1`, and `sleptim1` (for both models).
+
+The other variables contained in my tidy tibble are `seqno`, which is the subject identifying code, and `state`, used to validate that all subjects are Ohio residents.
+
+
+Variable | Role | Type | Description |
+:------: | :----------:| :-------: | :----------------------------------: |
+**seqno** | ID |  -  | A unique numeric identifier for all BRFSS participants | 
+**state** | ID |  -  | State FIPS code, used to specifically select Ohio participants |
+**avedrnk3** | Predictor | quant | Variable indicating the reported average number of alcoholic beverages consumed in the past month |
+**age_g** | Predictor | 6-cat | Participant age imputed into 6 groups: 18-24, 25-34, 35-44, 45-54, 55-64 and 65+ |
+**sleptim1** | Predictor | quant | Avg number of hours that participant sleeps |
+**employ1** | Predictor | 6-cat | Participant employment status with the following levels: Employed for wages, Self-employed, Unemployed, Homemaker, Student and Retired |
+**addepev3** | Outcome | 2-cat |  Response to question concerning whether or not participant has been told they have a depressive disorder, either 'Yes' or 'No' |
+**menthlth** | Outcome | quant |  Response to question concerning number of days in the past 30 days where mental health was not good | 
+
+## Numerical Description
+
+```{r}
+describe(projA_brfss)
+```
+
+
+# Linear Regression Plans
+
+## My First Research Question
+
+For our first set of analyses involving a linear regression, we had the following research question: 
+
+To what extent do hours of sleep, alcoholic beverage consumption, employment status, and age predict the number of days in the past year where mental health was reported as poor among individuals?
+
+## My Quantitative Outcome
+
+Our outcome for our linear regression model is `menthlth` which represents the number of days that participants reported their mental health not being good. 
+
+```{r}
+projA_brfss |>
+  filter(complete.cases(menthlth)) |>
+  select(menthlth) |>
+  nrow()
+```
+
+As shown above, we had no missing values for our outcome despite not explicitly filtering them out.
+
+Now, to assess the distribution of our data, we used the following code:
+
+```{r}
+ggplot(projA_brfss, aes(x = menthlth)) +
+  geom_histogram(aes(y = stat(density)),
+                 bins = 15,
+                 col = "white",
+                 fill = "darkgreen") +
+  stat_function(fun = dnorm, 
+                args = list(mean = mean(projA_brfss$menthlth), 
+                            sd = sd(projA_brfss$menthlth)),
+                col = "tan3", lwd = 1.5) +
+  labs(title = "Distribution of `menthlth` with major left skew",
+       x = "# of days reported experiencing poor mental health",
+       y = "subjects (density)",
+       caption = "1167 particpants in `projA_brfss`")
+```
+
+As we can see, there is a major left skew, indicating that many participants reported 0 days of poor mental health in the past month.
+
+Below, we demonstrated that there are at least 10 ordered and distinct values in `menthlth`.
+
+```{r}
+n_distinct(projA_brfss$menthlth)
+```
+
+```{r}
+mosaic::favstats(projA_brfss$menthlth) |> 
+  kable()
+```
+
+There are 23 distinct values, ranging from 0 to 30 days reported with poor mental health, with a mean number of days reported as 4.49 days. 
+
+## My Planned Predictors (Linear Model)
+
+Our planned predictors for our linear model are `sleptim1`, `employ1`, `avedrnk3`, and `age_g`. We were interested in these variables because of their potential effect on mental health.
+
+First, we observed the number of distinct, ordered, and observed values for one of our inputs:
+
+```{r}
+n_distinct(projA_brfss$sleptim1)
+```
+
+We confirmed that there are at least 10 distinct, ordered, and observed values for `sleptim1` with a quantity of 12. 
+
+```{r}
+favstats(projA_brfss$sleptim1) |>
+  kable()
+```
+
+As shown above, `sleptim1` has 12 distinct values with a range of 2 to 15 hours, with a mean number of hours being 6.95.
+
+Next, we demonstrated that our categorical input, `employ1`, has between 3 and 6 categories that will be used as a factor and that each level of the factor has at least 30 observations. 
+
+```{r}
+n_distinct(projA_brfss$employ1)
+```
+
+```{r}
+tabyl(projA_brfss$employ1) |> 
+  kable(digits = 3)
+```
+
+Our categorical predictor, `employ1` has 6 categories with at least 30 observations for each level of the factor. `Employed for wages` has 612, `Self-employed` has 111, `Unemployed` has 86, `Homemaker` has 35, `student` has 30, and `Retired` has 304. 
+
+We confirmed that the total number of candidate predictors is no more than 4 + (N-100)/100 candidate regression inputs, rounding down, where N is the sample size, using the equation and calculation shown below: 
+
+```{r}
+4 + (1133 - 100)/100 
+```
+This value, 14.33, is much larger than our number of predictors, being 4.
+
+# Logistic Regression Plans
+
+## My Second Research Question
+
+For our second set of analyses involving a logistic regression, we chose the following question:
+
+How do hours of sleep, alcoholic beverage consumption, employment status, and age contribute to the likelihood of being diagnosed with a depressive disorder?
+
+## My Binary Outcome
+
+As hinted in the research question, our binary outcome is whether or not a participant has been told they have a depressive disorder. This is represented by the variable `addepev3` in our tibble.
+
+```{r}
+table(projA_brfss$addepev3, useNA="always")
+```
+
+Looking above, we observed that out of the 1178 observations, 270 responded 'Yes' to having been diagnosed with a depressive disorder, while 908 responded 'No'. Despite not filtering directly for only complete cases, we still had 0 missing values.
+
+## My Planned Predictors (Logistic Model)
+
+Just as we did in the linear model, we used the same 4 predictors: `sleptim1` (hours of sleep each night), `age_g` (age range in 6 groups), `employ1` (employment status) and `avedrnk` (average drinks consumed per day in the past month).
+
+To demonstrate that the number of candidate predictors was appropriate, we performed the following calculations:
+
+```{r}
+n2 = 270 #number of 'Yes' responses
+4+(n2-100)/100
+```
+
+Since 5.7 was greater than the number of predictors we identified (4), we deemed that the number we chose was suitable for the study.
+
+## Expected Direction of Predictor-Outcome Relationships
+
+Given the predictors, we predicted that an increase in the hours of sleep each night would be associated with a decreased odds of being diagnosed with a depressive disorder.
+
+In addition, we would say that there are certain times of year, specifically around winter, during which there would be an increased odds of being diagnosed with a depressive disorder.
+
+Furthermore, we predicted that the categories indicating unemployment would be associated with an increased odds of being diagnosed with a depressive disorder.
+
+Finally, we predicted that the age groups of 18 to 24 and 25 to 34 would be associated with increased odds of being diagnosed with a depressive order relative to the older age groups.
+
+# Affirmation
+
+> We are certain that it is completely appropriate for these data to be shared with anyone, without any conditions. There are no concerns about privacy or security.
+
+# References
+
+Centers for Disease Control and Prevention.   (2014). About BRFSS.
+  Retrieved from
+  https://www.cdc.gov/brfss/about/index.htm
+
+# Session Information
+
+```{r}
+xfun::session_info()
+```

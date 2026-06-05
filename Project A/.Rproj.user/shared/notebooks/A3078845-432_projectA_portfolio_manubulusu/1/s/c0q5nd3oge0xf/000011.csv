@@ -1,0 +1,1 @@
+"0","plot(nomogram(modelB_ols, fun = exp, funlabel = ""sbp""))"

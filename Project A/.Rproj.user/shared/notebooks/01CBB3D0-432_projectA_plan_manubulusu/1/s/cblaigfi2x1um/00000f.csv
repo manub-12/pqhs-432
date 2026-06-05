@@ -1,0 +1,4 @@
+"0","preload <- read_sas('h22pr_r.sas7bdat')"
+"0","coverscreen <- read_sas('h22a_r.sas7bdat')"
+"0","phys_health <- read_sas('h22c_r.sas7bdat')"
+"0","employment <- read_sas('h22j_r.sas7bdat')"

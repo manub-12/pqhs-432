@@ -1,0 +1,7 @@
+"0","model_performance(mod1)"
+"1","[34m# Indices of model performance[39m
+
+AIC       |      AICc |       BIC | Nagelkerke's R2 |  RMSE | Sigma | Score_log | Score_spherical
+-------------------------------------------------------------------------------------------------
+13905.688 | 13905.696 | 13923.761 |           0.240 | 2.396 | 1.000 |    -2.276 |           0.017
+"

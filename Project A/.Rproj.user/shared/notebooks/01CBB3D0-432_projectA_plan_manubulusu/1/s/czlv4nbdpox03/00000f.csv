@@ -1,0 +1,4 @@
+"0","set.seed(11)"
+"0","studysample <- studydata |>"
+"0","  filter(complete.cases(num_smoke, depr)) |>"
+"0","  slice_sample(n=2000)"

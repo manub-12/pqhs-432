@@ -1,0 +1,3 @@
+"0","best_BIC <- bestglm(Xy, IC = ""BIC"", family = binomial, nvmax = 5, TopModels = 1)"
+"2","Morgan-Tatar search since family is non-gaussian.
+"

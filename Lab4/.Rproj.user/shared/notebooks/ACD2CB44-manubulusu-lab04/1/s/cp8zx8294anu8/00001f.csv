@@ -1,0 +1,13 @@
+"0","compare_performance(fit3_lm, fit4_lm) "
+"1","[34m# Comparison of Model Performance Indices[39m
+
+Name    | Model |  AIC (weights) | AICc (weights)
+-------------------------------------------------
+fit3_lm |    lm | 2505.6 (0.761) | 2505.8 (0.749)
+fit4_lm |    lm | 2507.9 (0.239) | 2508.0 (0.251)
+
+Name    |  BIC (weights) |    R2 | R2 (adj.) |  RMSE | Sigma
+------------------------------------------------------------
+fit3_lm | 2558.3 (<.001) | 0.126 |     0.121 | 0.574 | 0.576
+fit4_lm | 2529.0 (>.999) | 0.117 |     0.116 | 0.577 | 0.577
+"

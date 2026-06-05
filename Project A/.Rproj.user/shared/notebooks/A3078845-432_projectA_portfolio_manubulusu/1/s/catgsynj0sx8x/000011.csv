@@ -1,0 +1,7 @@
+"0","tibble(Predictor_Values = c(""age = 50, sex = Male, phys_act = 1 Weekly, rep_health = Very Good""),"
+"0","       Predicted_SBP = c(""125.84 mmHg""),"
+"0","       Prediction_Interval = c(""(99.27, 159.51) mmHg"")) |>"
+"0","  gt() |>"
+"0","  fmt_number(decimals=2) |>"
+"0","  tab_options(table.font.size=24) |>"
+"0","  tab_header(title=""Model B Prediction"")"

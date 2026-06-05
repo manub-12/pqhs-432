@@ -1,0 +1,4 @@
+"0",""
+"0","grid.arrange(p2, p4, p6,p8, ncol=2,"
+"0","             top=textGrob(""Normal Q-Q Plots of Quantitative Variables"",gp=gpar(fontsize=20,font=3)))"
+"0",""

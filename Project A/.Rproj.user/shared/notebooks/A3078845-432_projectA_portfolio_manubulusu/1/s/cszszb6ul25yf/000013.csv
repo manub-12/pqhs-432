@@ -1,0 +1,2 @@
+"0","#| message: false"
+"0","ggpairs(studysample, columns=c(""age"", ""sex"", ""phys_act"", ""rep_health"", ""log_sbp""))"

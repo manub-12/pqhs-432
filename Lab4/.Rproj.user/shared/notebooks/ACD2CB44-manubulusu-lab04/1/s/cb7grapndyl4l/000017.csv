@@ -1,0 +1,29 @@
+"0","# Creating hbp_q3"
+"0","hbp_q3 <- hbp3024 |>"
+"0","  select(record, practice, dbp, age, ldl, tobacco, insurance, betab) |>"
+"0","  mutate(across(c(""insurance"",""tobacco"",""practice"", ""betab""), as.factor)) |>"
+"0","    mutate(across(record, as.character))"
+"0",""
+"0","# Confirming variable types"
+"0","glimpse(hbp_q3)"
+"1","Rows: 3,024"
+"1",""
+"1","
+"
+"1","Columns: 8"
+"1",""
+"1","
+"
+"1","$ record    [3m[38;5;246m<chr>[39m[23m ""900018"", ""900024"", ""900037"", ""900043"", ""900…
+$ practice  [3m[38;5;246m<fct>[39m[23m Walnut, King, Sycamore, Highland, Sycamore, …
+$ dbp       [3m[38;5;246m<dbl>[39m[23m 75, 46, 84, 89, 76, 86, 78, 58, 76, 76, 70, …
+$ age       [3m[38;5;246m<dbl>[39m[23m 64, 74, 60, 46, 59, 54, 74, 73, 58, 49, 70, …
+$ ldl       [3m[38;5;246m<dbl>[39m[23m 187, 66, 94, [31mNA[39m, 75, 129, [31mNA[39m, 61, 90, 39, 99…
+$ tobacco   [3m[38;5;246m<fct>[39m[23m Never, Former, Never, Current, Never, Never,…
+$ insurance [3m[38;5;246m<fct>[39m[23m Medicare, Medicare, Commercial, Medicaid, Co…
+$ betab     [3m[38;5;246m<fct>[39m[23m No, No, Yes, No, No, No, No, Yes, No, No, Ye…"
+"1",""
+"1","
+"
+"0","# Checking missingness"
+"0","miss_var_summary(hbp_q3) |> filter(n_miss > 0)"

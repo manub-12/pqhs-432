@@ -1,0 +1,5 @@
+"0","# fit2 with glm()"
+"0","fit2 <- glm(depr_diag ~ practice + age + tobacco, data=hbp_1, family=binomial(link=""logit""))"
+"0",""
+"0","# Fitting again with lrm()"
+"0","fit2_lrm <- lrm(depr_diag ~ practice + age + tobacco, data=hbp_1, x=TRUE, y=TRUE)"

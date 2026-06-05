@@ -1,0 +1,5 @@
+"0","data2 <- read_csv(here(""data/data2.csv""), show_col_types = FALSE) |>"
+"0","  clean_names() |>"
+"0","  mutate(across(where(is.character), as_factor)) |>"
+"0","  mutate(n_support = fct_relevel(n_support, ""No"", ""Yes"")) |>"
+"0","  mutate(subject = as.character(subject))"

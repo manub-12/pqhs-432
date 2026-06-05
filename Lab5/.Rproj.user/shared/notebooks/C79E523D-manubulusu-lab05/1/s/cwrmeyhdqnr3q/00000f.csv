@@ -1,0 +1,8 @@
+"0","hbp3024_1 <- hbp3024_1 |>"
+"0","  mutate(bmi = weight/(height^2)) |>"
+"0","  mutate(bmi_category = case_when("
+"0","    bmi < 18.5 ~ ""Underweight"","
+"0","    bmi >= 18.5 & bmi < 25 ~ ""Healthy Weight"","
+"0","    bmi >= 25 & bmi < 30 ~ ""Overweight"","
+"0","    bmi >= 30 ~ ""Obesity"""
+"0","  ))"

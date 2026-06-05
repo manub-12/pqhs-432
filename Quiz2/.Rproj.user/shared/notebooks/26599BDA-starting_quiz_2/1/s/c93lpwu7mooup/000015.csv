@@ -1,0 +1,5 @@
+"0","d <- datadist(data1)"
+"0","options(datadist = ""d"")"
+"0",""
+"0","m03 <- cph(Surv(time = data1$days_btw, event = data1$dem_dx == ""1"") ~ rcs(wech_iq, 3) + bai + bdi * pdq_grp, data = data1,"
+"0","           x = TRUE, y = TRUE, surv = TRUE)"

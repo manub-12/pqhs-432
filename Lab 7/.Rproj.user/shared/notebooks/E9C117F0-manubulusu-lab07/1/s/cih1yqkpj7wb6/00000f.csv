@@ -1,0 +1,4 @@
+"0","chr_2015 <- read_csv('chr_2015.csv', show_col_types = FALSE)"
+"0","hbp_3024 <- read_xlsx('hbp_3024.xlsx', col_names = TRUE, na = ""NA"")"
+"0","nh_1500 <- readRDS('nh_1500.Rds')"
+"0","remit48 <- read_spss(""remit48.sav"")"

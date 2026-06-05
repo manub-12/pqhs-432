@@ -1,0 +1,4 @@
+"0","glance(modelZ) |>"
+"0","  mutate(df = nobs - df.residual - 1) |>"
+"0","  select(AIC, BIC, df, df.residual, nobs) |>"
+"0","  kable(digits = 1, caption = ""Model Z Fit Statistics"")"

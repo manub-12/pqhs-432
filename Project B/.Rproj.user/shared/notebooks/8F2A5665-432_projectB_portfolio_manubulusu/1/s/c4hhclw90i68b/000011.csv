@@ -1,0 +1,6 @@
+"0","projB <- projB |>"
+"0","  replace_with_na(replace=list(alc_use=c(""Don't know"", ""Refused""))) |>"
+"0","  replace_with_na(replace=list(chol_med=c(""Don't know"", ""Refused""))) |>"
+"0","  replace_with_na(replace=list(diabetic=c(""Don't know"", ""Refused""))) |>"
+"0","  replace_with_na(replace=list(depr_status=c(""Don't know"", ""Refused""))) |>"
+"0","  replace_with_na(replace=list(smoke_freq=c(""Don't know"", ""Refused"")))"

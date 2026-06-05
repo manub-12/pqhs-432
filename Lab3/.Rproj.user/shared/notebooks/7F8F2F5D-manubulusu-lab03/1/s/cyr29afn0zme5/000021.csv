@@ -1,0 +1,5 @@
+"0",""
+"0","model_parameters(model2a_lrm, exponentiate = TRUE, ci = 0.90) |>"
+"0","  select(Parameter, Coefficient, CI, CI_low, CI_high) |> "
+"0","  rename(""Odds Ratio"" = Coefficient) |>"
+"0","  kable(caption=""model2a Coefficient Estimates"", digits=3)"

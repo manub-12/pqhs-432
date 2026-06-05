@@ -1,0 +1,6 @@
+"0","tibble(R_square = c(valY[""R2"", ""index.corrected""]),"
+"0","       C_statistic = c(y_c)) |>"
+"0","  gt() |>"
+"0","  fmt_number(decimals=3) |>"
+"0","  tab_options(table.font.size=24) |>"
+"0","  tab_header(title=""Model Y - Validated Summary Statistics"")"
